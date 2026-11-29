@@ -30,7 +30,7 @@ TYPE_KW = {
     "salary_paid": ("तनख्वाह मिली", "तनखा मिली", "सैलरी मिली", "salary mili", "पगार मिळाला", "पगार दिला", "तनख्वाह दी",
                     "salary di", "पेमेंट"),
 }
-REPAY_KW = ("हर महीने", "हर महिने", "har mahine", "har mahina", "दर महिन्याला", "दर महिना", "dar mahinyala", "per month",
+REPAY_KW = ("हर महीने", "हर महीना", "हर माह", "प्रति माह", "हर महिने", "हर महिना", "har mahine", "har mahina", "दर महिन्याला", "दर महिना", "dar mahinyala", "per month",
             "monthly", "प्रति महीना", "महीने में", "महिन्याला")
 MONTH_KW = ("महीना", "महिना", "महीने", "mahina", "mahine", "month", "महिन्याला")
 EXTRA_LEAVE_KW = ("ज़्यादा छुट्टी", "ज्यादा छुट्टी", "ज़्यादा", "ज्यादा", "जास्त सुट्टी", "जास्त", "zyada", "jyada", "extra chhutti", "extra leave")
@@ -112,6 +112,11 @@ def _repay(t, amounts_text):
             a_before = find_amounts(before)
             if len(a_before) >= 2:
                 return int(a_before[-1]), kw
+    # "1500 एडवांस ... 500 कटेगा" without a month word: the second amount before a deduction verb
+    if any(v in t for v in ("कटेगा", "कटेंगे", "काटेंगे", "कापले जातील", "कापतील", "katega")):
+        a = find_amounts(t)
+        if len(a) >= 2 and a[1] < a[0]:
+            return int(a[1]), None
     return None, None
 
 
