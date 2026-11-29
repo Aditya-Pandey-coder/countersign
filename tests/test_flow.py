@@ -1,0 +1,185 @@
+"""End-to-end tests of the countersign loop through the web-twin API (no API keys needed: rules only)."""
+import os
+import tempfile
+
+os.environ["DATA_DIR"] = tempfile.mkdtemp()
+for k in ("SARVAM_API_KEY", "GEMINI_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"):
+    os.environ[k] = ""
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+from app.numbers import find_amounts  # noqa: E402
+
+c = TestClient(app)
+
+
+def new_session(lang="hi"):
+    return c.post("/api/sim/session", json={"lang": lang}).json()["sid"]
+
+
+def say(sid, role, text):
+    assert c.post("/api/sim/text", json={"sid": sid, "role": role, "text": text}).status_code == 200
+    return c.get("/api/sim/feed", params={"sid": sid}).json()
+
+
+def last(feed, role):
+    outs = [m for m in feed[role] if m["direction"] == "out"]
+    return outs[-1]["text"] if outs else ""
+
+
+def hh(feed, i=0):
+    return feed["record"]["households"][i]
+
+
+def test_numbers():
+    assert find_amounts("पंद्रह सौ") == [1500]
+    assert find_amounts("डेढ़ हज़ार") == [1500]
+    assert find_amounts("पंधराशे") == [1500]
+    assert find_amounts("साढ़े तीन सौ") == [350]
+
+
+def test_full_loop_confirm_and_payday():
+    sid = new_session()
+    f = say(sid, "worker", "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा")
+    assert "1,500" in last(f, "worker") and "500" in last(f, "worker") and "सही है" in last(f, "worker")
+    f = say(sid, "worker", "हाँ भेजो")
+    assert "भेज दिया" in last(f, "worker")
+    assert "1,500 advance" in last(f, "employer") and "Reply *1*" in last(f, "employer")
+    f = say(sid, "employer", "1")
+    assert "पक्का कर दिया" in last(f, "worker")
+    adv = [e for e in hh(f)["entries"] if e["type"] == "advance"][0]
+    assert adv["status"] == "CONFIRMED" and adv["repay_per_month"] == 500
+    # two seeded leave days == paid allowance, so no leave cut yet
+    f = say(sid, "worker", "शर्मा मैडम का हिसाब बताओ")
+    assert "2,500" in last(f, "worker"), last(f, "worker")
+    # third leave day -> one extra day -> 100 cut
+    f = say(sid, "worker", "शर्मा मैडम के यहाँ आज छुट्टी ली")
+    assert "छुट्टी" in last(f, "worker") and "सही है" in last(f, "worker")
+    f = say(sid, "worker", "हाँ")
+    assert "को भेजूँ" in last(f, "worker")
+    f = say(sid, "worker", "हाँ")
+    f = say(sid, "employer", "1")
+    f = say(sid, "worker", "शर्मा मैडम का हिसाब बताओ")
+    assert "2,400" in last(f, "worker"), last(f, "worker")
+    assert hh(f)["payday"]["due"] == 2400
+    assert f["record"]["chain"]["ok"]
+
+
+def test_different_same_day():
+    sid = new_session()
+    say(sid, "worker", "शर्मा मैडम के यहाँ एक्स्ट्रा काम किया, दो सौ रुपये")
+    say(sid, "worker", "हाँ भेजो")
+    f = say(sid, "employer", "2")
+    assert "What amount" in last(f, "employer")
+    f = say(sid, "employer", "2 100")
+    assert "₹100" in last(f, "worker") and "₹200" in last(f, "worker")
+    e = [x for x in hh(f)["entries"] if x["type"] == "extra_work"][0]
+    assert e["status"] == "DIFFERENT" and e["counter_amount"] == 100
+    # not counted in payday, listed as open
+    assert hh(f)["payday"]["extra_work"] == 0 and hh(f)["payday"]["open_items"]
+
+
+def test_correction_before_sending():
+    sid = new_session()
+    f = say(sid, "worker", "शर्मा मैडम ने पांच सौ एडवांस दिया")
+    assert "500" in last(f, "worker")
+    f = say(sid, "worker", "नहीं, हज़ार")
+    assert "1,000" in last(f, "worker") and "सही है" in last(f, "worker")
+
+
+def test_employer_entry_worker_disputes():
+    sid = new_session()
+    f = say(sid, "employer", "paid 2500 salary")
+    assert "Sent to Sunita" in last(f, "employer")
+    assert "2,500" in last(f, "worker") and "सही है" in last(f, "worker")
+    f = say(sid, "worker", "नहीं, दो हज़ार मिले")
+    e = [x for x in hh(f)["entries"] if x["type"] == "salary_paid"][0]
+    assert e["status"] == "DIFFERENT" and e["counter_amount"] == 2000
+    assert "different" in last(f, "employer").lower()
+
+
+def test_marathi():
+    sid = new_session("mr")
+    f = say(sid, "worker", "शर्मा मॅडमनी आज पंधराशे उचल दिली")
+    assert "उचल" in last(f, "worker") and "1,500" in last(f, "worker") and "बरोबर" in last(f, "worker")
+
+
+def test_setup_new_household_by_voice():
+    sid = new_session()
+    f = say(sid, "worker", "पाटील ताई, खाना, दो हज़ार महीना, दो छुट्टी, ज़्यादा छुट्टी पर अस्सी रुपये")
+    msg = last(f, "worker")
+    assert "2,000" in msg and "₹80" in msg, msg
+    f = say(sid, "worker", "हाँ")
+    labels = [h["label"] for h in f["record"]["households"]]
+    assert any("पाटील" in l for l in labels)
+
+
+def test_ask_household_when_missing():
+    sid = new_session()
+    f = say(sid, "worker", "आज पांच सौ एडवांस मिला")
+    assert "कौन सा घर" in last(f, "worker")
+    f = say(sid, "worker", "शर्मा")
+    assert "500" in last(f, "worker") and "सही है" in last(f, "worker")
+
+
+def test_unconfirmed_terms_no_total():
+    sid = new_session()
+    f = say(sid, "worker", "कुलकर्णी दीदी का हिसाब बताओ")
+    assert "पक्की नहीं" in last(f, "worker")
+
+
+def test_twilio_webhook_acks_immediately():
+    r = c.post("/webhook/twilio", data={"From": "whatsapp:+910000000001", "Body": "hello", "MessageSid": "SM1"})
+    assert r.status_code == 200 and "<Response>" in r.text
+
+
+def test_whatsapp_onboarding_invite_link_confirm():
+    from app import db
+    W, E = "whatsapp:+919000000001", "whatsapp:+919000000002"
+    n = [0]
+
+    def wa(frm, body, name="Sunita"):
+        n[0] += 1
+        r = c.post("/webhook/twilio", data={"From": frm, "Body": body, "MessageSid": f"SMX{n[0]}", "ProfileName": name})
+        assert r.status_code == 200
+
+    def last_out(addr):
+        p = db.get_person(addr)
+        rows = [m for m in db.messages_for([p["id"]]) if m["direction"] == "out"]
+        return rows[-1]["text"] if rows else ""
+
+    wa(W, "नमस्ते")
+    assert "काउंटरसाइन" in last_out(W)
+    wa(W, "शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी, ज़्यादा छुट्टी पर सौ रुपये")
+    assert "3,000" in last_out(W)
+    wa(W, "हाँ")
+    wa(W, "शर्मा मैडम को जोड़ो")
+    invite = last_out(W)
+    assert "LINK " in invite
+    code = invite.split("LINK ")[1].split("*")[0].split(")")[0].strip()[:5]
+    wa(E, f"LINK {code}", name="Mrs Sharma")
+    assert "terms" in last_out(E).lower() and "Reply *1*" in last_out(E)
+    wa(E, "1")
+    assert "पक्की" in last_out(W)
+    wa(W, "शर्मा मैडम ने आज डेढ़ हज़ार एडवांस दिया")
+    assert "1,500" in last_out(W)
+    wa(W, "हाँ भेजो")
+    assert "1,500 advance" in last_out(E)
+    wa(E, "1")
+    assert "पक्का" in last_out(W)
+    wa(W, "शर्मा मैडम का हिसाब बताओ")
+    assert "रिपेमेंट" not in last_out(W)
+    assert "तय नहीं" in last_out(W)   # no repayment plan agreed -> not deducted, said honestly
+    assert db.verify_chain()["ok"]
+
+
+def test_tamper_detected():
+    from app import db
+    sid = new_session()
+    say(sid, "worker", "शर्मा मैडम ने आज पांच सौ एडवांस दिया")
+    say(sid, "worker", "हाँ")
+    assert db.verify_chain()["ok"]
+    db.x("UPDATE entries SET amount=amount+1 WHERE id=(SELECT MAX(id) FROM entries)")
+    assert not db.verify_chain()["ok"]
+    db.x("UPDATE entries SET amount=amount-1 WHERE id=(SELECT MAX(id) FROM entries)")

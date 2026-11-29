@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Countersign · Live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head><body>
+<div class="top">
+  <a class="logo" href="/"><span class="mark">✓</span>Countersign</a>
+  <span class="tag">Every rupee, confirmed by both sides · live demo (web twin of the WhatsApp flow)</span>
+  <span class="sp"></span>
+  <button class="pill" data-lang="hi">हिंदी</button><button class="pill" data-lang="mr">मराठी</button>
+  <button class="pill" id="reset">↺ New demo</button>
+</div>
+<div class="tabs"><button data-tab="w" class="on">👩 Worker</button><button data-tab="r">📒 Record</button><button data-tab="e">🏠 Employer</button></div>
+<div class="grid">
+  <section class="pane on" id="pw">
+    <div class="label">Worker · Sunita's phone (voice only)</div>
+    <div class="phone">
+      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st" id="wst">speaks Hindi &amp; Marathi</div></div></div>
+      <div class="chat" id="wchat"></div>
+      <div class="micbig">
+        <button class="micbtn" id="mic" aria-label="Tap to speak">🎤</button>
+        <div class="michint" id="michint">Tap to speak, tap again to send</div>
+        <div class="tries" id="tries"></div>
+        <button class="kb" id="kbtoggle">no mic? type instead</button>
+        <div class="bar" id="wbar" style="display:none;width:100%"><input id="win" placeholder="बोलिए या लिखिए…"><button class="send" id="wsend">➤</button></div>
+      </div>
+    </div>
+  </section>
+  <section class="pane" id="pr">
+    <div class="label">What both sides see · updates live</div>
+    <div class="rec-wrap" id="record">Loading…</div>
+  </section>
+  <section class="pane" id="pe">
+    <div class="label">Employer · Mrs. Sharma's phone (one tap, no app)</div>
+    <div class="phone">
+      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st">WhatsApp · English</div></div></div>
+      <div class="chat" id="echat"></div>
+      <div class="bar"><input id="ein" placeholder="Reply 1, 2 1000, or 'paid 2500 salary'"><button class="send" id="esend">➤</button></div>
+    </div>
+  </section>
+</div>
+<script src="/static/app.js"></script>
+<script>
+const TRIES = {
+  hi: ["शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "हाँ भेजो", "शर्मा मैडम के यहाँ आज छुट्टी ली", "शर्मा मैडम का हिसाब बताओ", "कुलकर्णी दीदी को जोड़ो"],
+  mr: ["शर्मा मॅडमनी आज पंधराशे उचल दिली, दर महिन्याला पाचशे कापले जातील", "हो पाठवा", "शर्मा मॅडमकडे आज सुट्टी घेतली", "शर्मा मॅडमचा हिशोब सांगा"],
+};
+let LANG = localStorage.getItem("cs_lang") || "hi";
+let SID = localStorage.getItem("cs_sid_" + LANG) || "";
+let CFG = { features: {} };
+let lastSig = "", played = new Set(JSON.parse(sessionStorage.getItem("cs_played") || "[]")), interacted = false;
+
+document.querySelectorAll("[data-lang]").forEach(b => {
+  b.classList.toggle("on", b.dataset.lang === LANG);
+  b.onclick = () => { localStorage.setItem("cs_lang", b.dataset.lang); location.reload(); };
+});
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p" + b.dataset.tab));
+});
+
+async function api(path, body) {
+  const r = await fetch(path, body instanceof FormData ? { method: "POST", body } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+async function boot() {
+  CFG = await (await fetch("/api/config")).json();
+  const s = await api("/api/sim/session", { sid: SID, lang: LANG });
+  SID = s.sid; localStorage.setItem("cs_sid_" + LANG, SID);
+  $("#tries").innerHTML = TRIES[LANG].map(t => `<button>${t}</button>`).join("");
+  $("#tries").querySelectorAll("button").forEach(b => b.onclick = () => sendText("worker", b.textContent));
+  rec.mode = CFG.features.server_stt ? "server" : "browser";
+  if (!CFG.features.server_stt) $("#wst").textContent = "browser speech mode (server keys not set)";
+  poll(); setInterval(poll, 1300);
+}
+async function sendText(role, text) {
+  interacted = true;
+  if (!text.trim()) return;
+  await api("/api/sim/text", { sid: SID, role, text, lang: LANG }); poll();
+}
+async function sendAudio(blob, name) {
+  const fd = new FormData(); fd.append("sid", SID); fd.append("role", "worker"); fd.append("lang", LANG); fd.append("file", blob, name);
+  try { await api("/api/sim/voice", fd); } catch (e) { alert("Voice upload failed: " + e.message); }
+  poll();
+}
+const rec = new Recorder(sendAudio, t => sendText("worker", t), () => LANG);
+rec.onEnd = () => setMic(false);
+function setMic(on) { $("#mic").classList.toggle("rec", on); $("#michint").textContent = on ? "Listening… tap to send" : "Tap to speak, tap again to send"; }
+$("#mic").onclick = async () => {
+  interacted = true;
+  if (rec.active) { rec.stop(); setMic(false); return; }
+  try { await rec.start(); setMic(true); } catch (e) { alert("Microphone not available: " + e.message); }
+};
+$("#kbtoggle").onclick = () => { const b = $("#wbar"); b.style.display = b.style.display === "none" ? "flex" : "none"; };
+$("#wsend").onclick = () => { sendText("worker", $("#win").value); $("#win").value = ""; };
+$("#win").onkeydown = e => { if (e.key === "Enter") $("#wsend").click(); };
+$("#esend").onclick = () => { sendText("employer", $("#ein").value); $("#ein").value = ""; };
+$("#ein").onkeydown = e => { if (e.key === "Enter") $("#esend").click(); };
+$("#reset").onclick = async () => { await api("/api/sim/reset", { sid: SID }); localStorage.removeItem("cs_sid_" + LANG); location.reload(); };
+
+function speakBrowser(text) {
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = LANG === "mr" ? "mr-IN" : "hi-IN"; speechSynthesis.speak(u);
+}
+async function poll() {
+  if (!SID) return;
+  let f; try { f = await (await fetch("/api/sim/feed?sid=" + SID)).json(); } catch { return; }
+  const sig = JSON.stringify([f.worker.map(m => m.id + (m.audio_url || "")), f.employer.map(m => m.id), f.busy, f.record.chain, f.record.households.map(h => h.entries.map(e => e.status_effective))]);
+  if (sig === lastSig) return; lastSig = sig;
+  // worker chat
+  const wc = $("#wchat");
+  wc.innerHTML = (f.worker.length ? "" : `<div class="typing" style="font-style:italic">Tap 🎤 and speak, e.g. “शर्मा मैडम ने पंद्रह सौ एडवांस दिया”</div>`) +
+    f.worker.map(m => bubble(m)).join("") + (f.busy.worker ? `<div class="typing"><i></i><i></i><i></i> सुन रही हूँ…</div>` : "");
+  wc.scrollTop = wc.scrollHeight;
+  // auto-play the newest spoken reply
+  const outs = f.worker.filter(m => m.direction === "out");
+  const newest = outs[outs.length - 1];
+  if (newest && !played.has(newest.id) && interacted) {
+    played.add(newest.id); sessionStorage.setItem("cs_played", JSON.stringify([...played]));
+    if (newest.audio_url) { const a = wc.querySelector(`.b[data-id="${newest.id}"] audio`); if (a) a.play().catch(() => {}); }
+    else if (newest.text_en !== null) speakBrowser(newest.text);
+  } else if (newest && !interacted) { outs.forEach(m => played.add(m.id)); }
+  // employer chat with quick replies on the latest prompt
+  const ec = $("#echat");
+  const lastPrompt = [...f.employer].reverse().find(m => m.direction === "out");
+  ec.innerHTML = (f.employer.length ? "" : `<div class="typing" style="font-style:italic">Confirmation requests from Sunita appear here.</div>`) +
+    f.employer.map(m => bubble(m, { extra: (m === lastPrompt && /Reply \*1\*/.test(m.text)) ? `<div class="qr"><button data-r="1">1 · Confirm</button><button data-r="2">2 · Different</button></div>` : "" })).join("");
+  ec.querySelectorAll(".qr button").forEach(b => b.onclick = () => {
+    if (b.dataset.r === "1") return sendText("employer", "1");
+    const isLeave = /leave/.test(lastPrompt.text);
+    if (isLeave) return sendText("employer", "2");
+    const v = prompt("What amount is correct? (₹)"); if (v) sendText("employer", "2 " + v.replace(/[^0-9]/g, ""));
+  });
+  ec.scrollTop = ec.scrollHeight;
+  renderRecord($("#record"), f.record);
+}
+boot();
+</script>
+</body></html>
