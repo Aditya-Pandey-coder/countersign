@@ -8,37 +8,38 @@
 </head><body>
 <div class="top">
   <a class="logo" href="/"><span class="mark">✓</span>Countersign</a>
-  <span class="tag">Every rupee, confirmed by both sides · live demo (web twin of the WhatsApp flow)</span>
+  <span class="tag"><span data-i18n="tagline">Every rupee, confirmed by both sides</span> · <span data-i18n="demo">live demo</span></span>
   <span class="sp"></span>
-  <button class="pill" data-lang="hi">हिंदी</button><button class="pill" data-lang="mr">मराठी</button>
-  <button class="pill" id="reset">↺ New demo</button>
+  <span class="grp"><span class="gl2" data-i18n="screen">Screen</span><button class="pill" data-ui="en">EN</button><button class="pill" data-ui="hi">हिंदी</button></span>
+  <span class="grp"><span class="gl2" data-i18n="voice">Worker speaks</span><button class="pill" data-lang="hi">हिंदी</button><button class="pill" data-lang="mr">मराठी</button></span>
+  <button class="pill" id="reset" data-i18n="newdemo">↺ New demo</button>
 </div>
-<div class="tabs"><button data-tab="w" class="on">👩 Worker</button><button data-tab="r">📒 Record</button><button data-tab="e">🏠 Employer</button></div>
+<div class="tabs"><button data-tab="w" class="on">👩</button><button data-tab="r">📒</button><button data-tab="e">🏠</button></div>
 <div class="grid">
   <section class="pane on" id="pw">
-    <div class="label">Worker · Sunita's phone (voice only)</div>
+    <div class="label" data-i18n="workerPane">Worker · Sunita's phone (voice only)</div>
     <div class="phone">
-      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st" id="wst">speaks Hindi &amp; Marathi</div></div></div>
+      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st" id="wst">हिंदी · मराठी</div></div></div>
       <div class="chat" id="wchat"></div>
       <div class="micbig">
         <button class="micbtn" id="mic" aria-label="Tap to speak">🎤</button>
-        <div class="michint" id="michint">Tap to speak, tap again to send</div>
+        <div class="michint" id="michint"></div>
         <div class="tries" id="tries"></div>
-        <button class="kb" id="kbtoggle">no mic? type instead</button>
-        <div class="bar" id="wbar" style="display:none;width:100%"><input id="win" placeholder="बोलिए या लिखिए…"><button class="send" id="wsend">➤</button></div>
+        <button class="kb" id="kbtoggle" data-i18n="nomic">no mic? type instead</button>
+        <div class="bar" id="wbar" style="display:none;width:100%"><input id="win" data-i18n-ph="typePh"><button class="send" id="wsend">➤</button></div>
       </div>
     </div>
   </section>
   <section class="pane" id="pr">
-    <div class="label">What both sides see · updates live</div>
-    <div class="rec-wrap" id="record">Loading…</div>
+    <div class="label" data-i18n="recordPane">What both sides see · updates live</div>
+    <div class="rec-wrap" id="record">…</div>
   </section>
   <section class="pane" id="pe">
-    <div class="label">Employer · Mrs. Sharma's phone (one tap, no app)</div>
+    <div class="label" data-i18n="employerPane">Employer · Mrs. Sharma's phone</div>
     <div class="phone">
       <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st">WhatsApp · English</div></div></div>
       <div class="chat" id="echat"></div>
-      <div class="bar"><input id="ein" placeholder="Reply 1, 2 1000, or 'paid 2500 salary'"><button class="send" id="esend">➤</button></div>
+      <div class="bar"><input id="ein" data-i18n-ph="replyPh"><button class="send" id="esend">➤</button></div>
     </div>
   </section>
 </div>
@@ -46,9 +47,9 @@
 <script>
 const TRIES = {
   hi: ["इस हफ्ते शर्मा मैडम के यहाँ दो दिन छुट्टी ली, शर्मा मैडम ने पंद्रह सौ एडवांस दिया और कुलकर्णी दीदी ने दो सौ एक्स्ट्रा काम के दिए",
-       "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "हाँ भेजो", "दूसरी गलत है, बारह सौ", "शर्मा मैडम के यहाँ आज छुट्टी ली", "शर्मा मैडम का हिसाब बताओ", "कुलकर्णी दीदी को जोड़ो"],
-  mr: ["शर्मा मॅडमनी पंधराशे उचल दिली आणि कुलकर्णी ताईंकडे काल सुट्टी घेतली",
-       "शर्मा मॅडमनी आज पंधराशे उचल दिली, दर महिन्याला पाचशे कापले जातील", "हो पाठवा", "शर्मा मॅडमकडे आज सुट्टी घेतली", "शर्मा मॅडमचा हिशोब सांगा"],
+       "हाँ भेजो", "दूसरी गलत है, बारह सौ", "मेरा एडवांस कितना बाकी है?", "शर्मा मैडम का हिसाब बताओ",
+       "घरेलू कामगार को हफ़्ते में छुट्टी का हक़ है क्या?", "तुम क्या कर सकती हो?"],
+  mr: ["शर्मा मॅडमनी पंधराशे उचल दिली आणि कुलकर्णी ताईंकडे काल सुट्टी घेतली", "हो पाठवा", "माझी उचल किती शिल्लक आहे?", "शर्मा मॅडमचा हिशोब सांगा"],
 };
 let LANG = localStorage.getItem("cs_lang") || "hi";
 let SID = localStorage.getItem("cs_sid_" + LANG) || "";
@@ -63,6 +64,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p" + b.dataset.tab));
 });
+window.onUIChange = () => { lastSig = ""; setMic(rec.active); poll(); };
 
 async function api(path, body) {
   const r = await fetch(path, body instanceof FormData ? { method: "POST", body } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -76,8 +78,8 @@ async function boot() {
   $("#tries").innerHTML = TRIES[LANG].map(t => `<button>${t}</button>`).join("");
   $("#tries").querySelectorAll("button").forEach(b => b.onclick = () => sendText("worker", b.textContent));
   rec.mode = CFG.features.server_stt ? "server" : "browser";
-  if (!CFG.features.server_stt) $("#wst").textContent = "browser speech mode (server keys not set)";
-  poll(); setInterval(poll, 1300);
+  if (!CFG.features.server_stt) $("#wst").textContent = "browser speech (server keys not set)";
+  setMic(false); poll(); setInterval(poll, 1300);
 }
 async function sendText(role, text) {
   interacted = true;
@@ -91,7 +93,7 @@ async function sendAudio(blob, name) {
 }
 const rec = new Recorder(sendAudio, t => sendText("worker", t), () => LANG);
 rec.onEnd = () => setMic(false);
-function setMic(on) { $("#mic").classList.toggle("rec", on); $("#michint").textContent = on ? "Listening… tap to send" : "Tap to speak, tap again to send"; }
+function setMic(on) { $("#mic").classList.toggle("rec", on); $("#michint").textContent = on ? L("micOn") : L("micIdle"); }
 $("#mic").onclick = async () => {
   interacted = true;
   if (rec.active) { rec.stop(); setMic(false); return; }
@@ -111,33 +113,20 @@ function speakBrowser(text) {
 async function poll() {
   if (!SID) return;
   let f; try { f = await (await fetch("/api/sim/feed?sid=" + SID)).json(); } catch { return; }
-  const sig = JSON.stringify([f.worker.map(m => m.id + (m.audio_url || "") + (m.latency_ms || "")), f.employer.map(m => m.id), f.busy, f.record.chain, f.record.households.map(h => h.entries.map(e => e.status_effective))]);
+  const sig = JSON.stringify([UI, f.worker.map(m => m.id + (m.audio_url || "") + (m.latency_ms || "")), f.employer.map(m => m.id), f.busy, f.record.chain, f.record.households.map(h => h.entries.map(e => e.status_effective))]);
   if (sig === lastSig) return; lastSig = sig;
-  // worker chat
   const wc = $("#wchat");
-  wc.innerHTML = (f.worker.length ? "" : `<div class="typing" style="font-style:italic">Tap 🎤 and speak, e.g. “शर्मा मैडम ने पंद्रह सौ एडवांस दिया”</div>`) +
-    f.worker.map(m => bubble(m)).join("") + (f.busy.worker ? `<div class="typing"><i></i><i></i><i></i> सुन रही हूँ…</div>` : "");
+  wc.innerHTML = (f.worker.length ? "" : `<div class="typing" style="font-style:italic">${L("workerEmpty")}</div>`) +
+    f.worker.map(m => bubble(m)).join("") + (f.busy.worker ? `<div class="typing"><i></i><i></i><i></i> ${L("listening")}</div>` : "");
   wc.scrollTop = wc.scrollHeight;
-  // auto-play the newest spoken reply
   const outs = f.worker.filter(m => m.direction === "out");
-  const newest = outs[outs.length - 1];
+  const newest = [...outs].reverse().find(m => m.text_en !== null || m.audio_url);
   if (newest && !played.has(newest.id) && interacted) {
     played.add(newest.id); sessionStorage.setItem("cs_played", JSON.stringify([...played]));
     if (newest.audio_url) { const a = wc.querySelector(`.b[data-id="${newest.id}"] audio`); if (a) a.play().catch(() => {}); }
-    else if (newest.text_en !== null) speakBrowser(newest.text);
+    else speakBrowser(newest.text);
   } else if (newest && !interacted) { outs.forEach(m => played.add(m.id)); }
-  // employer chat with quick replies on the latest prompt
-  const ec = $("#echat");
-  const lastPrompt = [...f.employer].reverse().find(m => m.direction === "out");
-  ec.innerHTML = (f.employer.length ? "" : `<div class="typing" style="font-style:italic">Confirmation requests from Sunita appear here.</div>`) +
-    f.employer.map(m => bubble(m, { extra: (m === lastPrompt && /Reply \*1\*/.test(m.text)) ? `<div class="qr"><button data-r="1">1 · Confirm</button><button data-r="2">2 · Different</button></div>` : "" })).join("");
-  ec.querySelectorAll(".qr button").forEach(b => b.onclick = () => {
-    if (b.dataset.r === "1") return sendText("employer", "1");
-    const isLeave = /leave/.test(lastPrompt.text);
-    if (isLeave) return sendText("employer", "2");
-    const v = prompt("What amount is correct? (₹)"); if (v) sendText("employer", "2 " + v.replace(/[^0-9]/g, ""));
-  });
-  ec.scrollTop = ec.scrollHeight;
+  employerChat($("#echat"), f.employer, t => sendText("employer", t));
   renderRecord($("#record"), f.record);
 }
 boot();

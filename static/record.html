@@ -11,15 +11,17 @@
 </style>
 </head><body>
 <div class="top"><a class="logo" href="/"><span class="mark">✓</span>Countersign</a>
-  <span class="tag">Shared record · the worker uses real WhatsApp voice notes · updates live</span></div>
+  <span class="tag" data-i18n="recordTag">Shared record · updates live</span><span class="sp"></span>
+  <span class="grp"><span class="gl2" data-i18n="screen">Screen</span><button class="pill" data-ui="en">EN</button><button class="pill" data-ui="hi">हिंदी</button></span>
+</div>
 <div class="rgrid solo" id="grid">
-  <div><div class="label">What both sides see</div><div class="rec-wrap" id="record" style="height:calc(100vh - 140px)">Loading…</div></div>
+  <div><div class="label" data-i18n="recordPane">What both sides see</div><div class="rec-wrap" id="record" style="height:calc(100vh - 140px)">…</div></div>
   <section id="emp" style="display:none">
-    <div class="label">Employer · Mrs. Sharma (one tap, no app)</div>
+    <div class="label" data-i18n="employerPane2">Employer (one tap, no app)</div>
     <div class="phone" style="height:calc(100vh - 140px)">
-      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st">employer view · English</div></div></div>
+      <div class="phead"><div class="av">✓</div><div><div class="nm">Countersign</div><div class="st">WhatsApp · English</div></div></div>
       <div class="chat" id="echat"></div>
-      <div class="bar"><input id="ein" placeholder="Reply 1, 2 1000, or 'paid 2500 salary'"><button class="send" id="esend">➤</button></div>
+      <div class="bar"><input id="ein" data-i18n-ph="replyPh"><button class="send" id="esend">➤</button></div>
     </div>
   </section>
 </div>
@@ -27,30 +29,26 @@
 <script>
 const key = location.pathname.split("/").pop();
 let lastE = "";
+window.onUIChange = () => { lastE = ""; load(); };
+async function linkDemo(hid) {
+  await fetch(`/api/record/${key}/demo-employer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ household_id: hid }) });
+  setTimeout(load, 600);
+}
 async function load() {
   const r = await fetch("/api/record/" + key);
-  if (!r.ok) { $("#record").textContent = "Record not found."; return; }
-  renderRecord($("#record"), await r.json());
+  if (!r.ok) { $("#record").textContent = L("notFound"); return; }
+  renderRecord($("#record"), await r.json(), { demoLink: true, onLink: linkDemo });
   const ef = await (await fetch(`/api/record/${key}/employer`)).json();
   if (!ef.employer) return;
   $("#emp").style.display = "block"; $("#grid").classList.remove("solo");
-  const sig = JSON.stringify([ef.messages.map(m => m.id), ef.busy]);
+  const sig = JSON.stringify([UI, ef.messages.map(m => m.id), ef.busy]);
   if (sig === lastE) return; lastE = sig;
-  const ec = $("#echat");
-  const lastPrompt = [...ef.messages].reverse().find(m => m.direction === "out");
-  ec.innerHTML = (ef.messages.length ? "" : `<div class="typing" style="font-style:italic">Confirmation requests from the worker appear here.</div>`) +
-    ef.messages.map(m => bubble(m, { extra: (m === lastPrompt && /Reply \*1\*/.test(m.text)) ? `<div class="qr"><button data-r="1">1 · Confirm</button><button data-r="2">2 · Different</button></div>` : "" })).join("");
-  ec.querySelectorAll(".qr button").forEach(b => b.onclick = () => {
-    if (b.dataset.r === "1") return send("1");
-    if (/leave/.test(lastPrompt.text)) return send("2");
-    const v = prompt("What amount is correct? (₹)"); if (v) send("2 " + v.replace(/[^0-9]/g, ""));
-  });
-  ec.scrollTop = ec.scrollHeight;
+  employerChat($("#echat"), ef.messages, send);
 }
 async function send(text) {
   if (!text.trim()) return;
   await fetch(`/api/record/${key}/employer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-  load();
+  setTimeout(load, 300);
 }
 $("#esend").onclick = () => { send($("#ein").value); $("#ein").value = ""; };
 $("#ein").onkeydown = e => { if (e.key === "Enter") $("#esend").click(); };

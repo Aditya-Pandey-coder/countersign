@@ -5,6 +5,7 @@ from datetime import date, datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from . import answer as answer_mod
 from . import calc, config, db, nlu
 from .i18n import employer_summary, entry_summary, money, t, MONTHS, ORDINALS, TYPE_WORD
 from .numbers import find_amounts
@@ -32,6 +33,13 @@ def _hh_label(h):
 
 def _say(pid, key, lang, **kw):
     native, en = t(key, lang, **kw)
+    return Out(pid, native, en, True)
+
+
+def _say_s(pid, key, lang, e, hh, td, **kw):
+    """Like _say, but the entry summary is written in each language (native for speech, English for the gloss)."""
+    native, _ = t(key, lang, hh=hh, summary=entry_summary(e, hh, lang, td), **kw)
+    _, en = t(key, lang, hh=hh, summary=entry_summary(e, hh, "en", td), **kw)
     return Out(pid, native, en, True)
 
 
@@ -71,7 +79,7 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
             e = db.entry(eid)
             if e and e["status"] == "SENT":
                 h = db.household(e["household_id"])
-                outs.append(_say(pid, "employer_says", lang, hh=_hh_label(h), summary=entry_summary(dict(e), _hh_label(h), lang, td)))
+                outs.append(_say_s(pid, "employer_says", lang, dict(e), _hh_label(h), td))
                 st["state"] = "countersign"; st["entry_id"] = eid
         db.save_state(addr, st)
         return outs
@@ -166,11 +174,34 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
                     msg += f" She says ₹{money(ca)}."
                 outs.append(Out(h["employer_id"], msg + " Marked Different. Both versions are kept."))
             return finish()
-        outs.append(_say(pid, "employer_says", lang, hh=_hh_label(h), summary=entry_summary(dict(e), _hh_label(h), lang, td)))
+        outs.append(_say_s(pid, "employer_says", lang, dict(e), _hh_label(h), td))
         return finish("countersign", entry_id=e["id"])
 
     # ---------- fresh request ----------
     intent = r["intent"]
+    if intent == "help":
+        outs.append(_say(pid, "help", lang))
+        return finish()
+
+    if intent == "record_link":
+        outs.append(_say(pid, "link_sent", lang))
+        outs.append(Out(pid, record_link_text(person)))
+        return finish()
+
+    if intent == "question":
+        native, gloss, sources = answer_mod.answer(person, text, lang, td)
+        if native:
+            outs.append(Out(pid, native, gloss, True))
+            if sources:
+                outs.append(Out(pid, "स्रोत / Sources: " + " · ".join(s["title"] for s in sources)))
+            return finish()
+        hs = households
+        if not hs:
+            outs.append(_say(pid, "no_house", lang)); return finish()
+        for h in hs[:3]:
+            outs.append(_balance(pid, h, lang, td))
+        return finish()
+
     if intent == "query_balance":
         hs = [db.household(r["household_id"])] if r["household_id"] else households
         if not hs:
@@ -216,9 +247,17 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
 
     if not households:
         outs.append(_say(pid, "welcome", lang))
+        if not st.get("link_sent"):
+            outs.append(Out(pid, record_link_text(person)))
+            st["link_sent"] = True
     else:
         outs.append(_say(pid, "not_understood", lang))
     return finish()
+
+
+def record_link_text(person):
+    return (f"📒 आपका रिकॉर्ड / Your shared record:\n{config.PUBLIC_BASE_URL}/record/{person['record_key']}\n"
+            f"(Open it on a laptop to see the record live. In this demo the employer can confirm from that page.)")
 
 
 INDEX_WORDS = [("पहली", "पहला", "पहले", "पहिली", "पहिला", "first", "pehli", "pehla", "एक नंबर"),
@@ -510,7 +549,7 @@ def handle_employer(person, text):
             if a == "confirm":
                 db.set_entry_status(e["id"], "CONFIRMED", "employer")
                 outs.append(Out(eid, f"✅ Confirmed. {w['name']} has been told."))
-                outs.append(_say(w["id"], "confirmed", wl, hh=h["label"], summary=entry_summary(e, h["label"], wl, td)))
+                outs.append(_say_s(w["id"], "confirmed", wl, e, h["label"], td))
             else:
                 if e["type"] != "leave" and r.get("amount") is None and not r.get("note"):
                     return [Out(eid, "What amount is correct? Reply like: 2 1000")]
@@ -521,7 +560,7 @@ def handle_employer(person, text):
                     outs.append(_say(w["id"], "different", wl, hh=h["label"], c=money(r["amount"]), a=money(e["amount"])))
                 else:
                     outs.append(Out(eid, f"Noted as Different. {w['name']} has been told. Both versions are kept."))
-                    outs.append(_say(w["id"], "different_noamt", wl, hh=h["label"], summary=entry_summary(e, h["label"], wl, td)))
+                    outs.append(_say_s(w["id"], "different_noamt", wl, e, h["label"], td))
         nxt = _employer_prompt(eid)
         if nxt:
             outs.append(nxt)
@@ -553,7 +592,7 @@ def _queue_countersign(worker, entry_id):
         h = db.household(e["household_id"])
         st["state"] = "countersign"; st["entry_id"] = entry_id
         db.save_state(worker["address"], st)
-        return [_say(worker["id"], "employer_says", lang, hh=h["label"], summary=entry_summary(dict(e), h["label"], lang, today()))]
+        return [_say_s(worker["id"], "employer_says", lang, dict(e), h["label"], today())]
     st["queue"].append(entry_id)
     db.save_state(worker["address"], st)
     return []

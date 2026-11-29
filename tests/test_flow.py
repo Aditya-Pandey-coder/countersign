@@ -150,7 +150,9 @@ def test_whatsapp_onboarding_invite_link_confirm():
         return rows[-1]["text"] if rows else ""
 
     wa(W, "नमस्ते")
-    assert "काउंटरसाइन" in last_out(W)
+    p0 = db.get_person(W)
+    outs0 = [m["text"] for m in db.messages_for([p0["id"]]) if m["direction"] == "out"]
+    assert any("काउंटरसाइन" in m for m in outs0) and "/record/" in outs0[-1]   # welcome + record link
     wa(W, "शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी, ज़्यादा छुट्टी पर सौ रुपये")
     assert "3,000" in last_out(W)
     wa(W, "हाँ")
@@ -236,3 +238,46 @@ def test_whole_week_remove_and_missing_amount():
     assert "छुट्टी" not in m.split("हटा दी")[-1] and "500" in m, m
     f = say(sid, "worker", "हाँ")
     assert "भेजूँ" in last(f, "worker")
+
+
+def test_questions_answered_from_record_without_ai():
+    sid = new_session()
+    say(sid, "worker", "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा")
+    say(sid, "worker", "हाँ भेजो")
+    say(sid, "employer", "1")
+    f = say(sid, "worker", "शर्मा मैडम का एडवांस कितना बाकी है?")
+    m = last(f, "worker")
+    assert "500" in m and "1,000" in m, m
+    f = say(sid, "worker", "इस महीने मैंने कितनी छुट्टी ली?")
+    m = last(f, "worker")
+    assert "2" in m and "छुट्टी" in m, m
+    f = say(sid, "worker", "तुम क्या कर सकती हो?")
+    assert "हिसाब" in last(f, "worker")
+    f = say(sid, "worker", "घरेलू कामगारों के लिए सरकार की कौन सी योजना है?")
+    assert "यूनियन" in last(f, "worker")      # no AI key: honest fallback, no made-up facts
+
+
+def test_ai_answer_with_wrong_number_is_rejected(monkeypatch):
+    from app import answer
+    sid = new_session()
+    say(sid, "worker", "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा")
+    say(sid, "worker", "हाँ भेजो")
+    say(sid, "employer", "1")
+    monkeypatch.setattr(answer.config, "GEMINI_API_KEY", "fake")
+    monkeypatch.setattr(answer, "_gemini", lambda *a, **k: ("आपका ₹9,999 बाकी है।", []))
+    f = say(sid, "worker", "मेरा एडवांस कितना बाकी है?")
+    m = last(f, "worker")
+    assert "9,999" not in m and "1,000" in m, m
+    monkeypatch.setattr(answer, "_gemini", lambda *a, **k: ("शर्मा मैडम के ₹1,500 एडवांस में से ₹1,000 बाकी रहेंगे।", []))
+    f = say(sid, "worker", "मेरा एडवांस कितना बाकी है?")
+    assert "₹1,000 बाकी" in last(f, "worker")
+
+
+def test_general_question_uses_ai_with_sources(monkeypatch):
+    from app import answer
+    sid = new_session()
+    monkeypatch.setattr(answer.config, "GEMINI_API_KEY", "fake")
+    monkeypatch.setattr(answer, "_gemini", lambda *a, **k: ("यह नियम राज्य के हिसाब से अलग होता है।", [{"title": "labour.gov.in", "uri": "x"}]))
+    f = say(sid, "worker", "घरेलू कामगार की न्यूनतम मज़दूरी क्या है?")
+    outs = [x["text"] for x in f["worker"] if x["direction"] == "out"]
+    assert "राज्य" in outs[-2] and "labour.gov.in" in outs[-1]

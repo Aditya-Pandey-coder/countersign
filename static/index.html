@@ -6,34 +6,52 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
+<div class="top" style="background:#0f1a31"><span class="sp"></span>
+  <span class="grp"><span class="gl2" data-i18n="screen">Screen</span><button class="pill" data-ui="en">EN</button><button class="pill" data-ui="hi">हिंदी</button></span></div>
 <div class="hero"><div class="in">
-  <div class="kicker">Wispr Flow · Build for Bharat · Round 2 prototype</div>
+  <div class="kicker" data-i18n="kicker">Wispr Flow × Scaler · India Runs on Voice · Round 2 prototype</div>
   <h1>Countersign</h1>
-  <p class="lead">Domestic workers are paid in cash, on terms nobody wrote down. Countersign lets a worker who may not read keep the
-  <b>same</b> pay record as her employer, just by speaking. Every rupee she records is confirmed by both sides, each in their own language.</p>
-  <div class="cta"><a class="btn pri" href="/twin">▶ Try the live demo in your browser</a><a class="btn sec" href="#whatsapp">Try it on WhatsApp</a></div>
+  <p class="lead" data-i18n="lead">Domestic workers are paid in cash, on terms nobody wrote down. Countersign lets a worker who may not read keep the same pay record as her employer, just by speaking. Every rupee she records is confirmed by both sides, each in their own language.</p>
+  <div class="cta"><a class="btn pri" href="/twin" data-i18n="ctaTwin">▶ Try the live demo in your browser</a><a class="btn sec" href="#whatsapp" data-i18n="ctaWa">Try it on WhatsApp</a></div>
 </div></div>
 <div class="sec2">
-  <h2>The countersign loop</h2>
+  <h2 data-i18n="loopH">The countersign loop</h2>
   <div class="cards">
-    <div class="card"><div class="n">1</div><h4>She speaks</h4>A WhatsApp voice note in Hindi, Marathi or a mix: “शर्मा मैडम ने पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा.”</div>
-    <div class="card"><div class="n">2</div><h4>It reads back</h4>Every amount is spoken back in her language and checked by a rule-based number guard before anything is saved.</div>
-    <div class="card"><div class="n">3</div><h4>She says “भेजो”</h4>Nothing reaches the employer unless she says so. The employer gets a one-tap message: 1 Confirm, or 2 Different.</div>
-    <div class="card"><div class="n">4</div><h4>Payday from agreed facts</h4>“हिसाब बताओ” gives her what she's owed, worked out by plain code from terms and entries both sides confirmed.</div>
+    <div class="card"><div class="n">1</div><h4 data-i18n="c1h">She speaks</h4><span data-i18n="c1">A WhatsApp voice note in Hindi, Marathi or a mix. Even her whole week in one breath.</span></div>
+    <div class="card"><div class="n">2</div><h4 data-i18n="c2h">It reads back</h4><span data-i18n="c2">Every amount is spoken back in her language and checked by a rule-based number guard before anything is saved.</span></div>
+    <div class="card"><div class="n">3</div><h4 data-i18n="c3h">She says “भेजो”</h4><span data-i18n="c3">Nothing reaches the employer unless she says so. The employer gets a one-tap message: 1 Confirm, or 2 Different.</span></div>
+    <div class="card"><div class="n">4</div><h4 data-i18n="c4h">She can ask anything</h4><span data-i18n="c4">“मेरा एडवांस कितना बाकी है?” is answered from her confirmed record. Questions about rights get a web-checked answer with sources.</span></div>
   </div>
 </div>
 <div class="sec2" id="whatsapp">
-  <h2>Try it on WhatsApp</h2>
+  <h2 data-i18n="waH">Try it on WhatsApp</h2>
   <ol class="steps">
-    <li>Send <code id="join">the sandbox join code</code> to <b id="num">the Countersign number</b> on WhatsApp (this is a Twilio test number, one time only).</li>
-    <li>Send a voice note: “शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी” to add a home.</li>
-    <li>Then: “शर्मा मैडम ने पंद्रह सौ एडवांस दिया” → “हाँ भेजो”. Say “शर्मा मैडम को जोड़ो” to invite an employer.</li>
+    <li><span data-i18n="w1">Send this code to the Countersign number on WhatsApp (a Twilio test number, one time only):</span> <code id="join">join …</code> → <b id="num"></b></li>
+    <li data-i18n="w2">Send any message, e.g. “नमस्ते”. You'll hear a welcome and get a link to your shared record. Open that link on a laptop.</li>
+    <li data-i18n="w3">Send a voice note: “शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी” and say “हाँ”. On the record page, press “Link employer on this page” to play the employer.</li>
+    <li data-i18n="w4">Then: “शर्मा मैडम ने पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा” → “हाँ भेजो” → press 1 on the record page → ask “मेरा एडवांस कितना बाकी है?”</li>
   </ol>
-  <p class="meta" id="wa-off" style="display:none">WhatsApp is not configured on this server yet. The browser demo uses the same engine.</p>
+  <p class="meta" id="wa-off" style="display:none" data-i18n="waOff">WhatsApp is not configured on this server yet. The browser demo uses the same engine.</p>
 </div>
-<div class="foot">Prototype for a hackathon. “Confirmed” means confirmed from the employer's registered phone number; it is not legal proof.
-Records are hash-chained so later edits show, and nothing is ever paid or deducted through Countersign. Demo data only.</div>
+<div class="foot" data-i18n="footL">Prototype for a hackathon. “Confirmed” means confirmed from the employer's registered phone number; it is not legal proof. Records are hash-chained so later edits show, and nothing is ever paid or deducted through Countersign. Demo data only.</div>
+<script src="/static/app.js"></script>
 <script>
+Object.assign(STR.en, {});
+Object.assign(STR.hi, {
+  kicker: "Wispr Flow × Scaler · India Runs on Voice · राउंड 2 प्रोटोटाइप",
+  lead: "घरेलू कामगारों को नकद पैसे मिलते हैं, और शर्तें कहीं लिखी नहीं होतीं। काउंटरसाइन से वह कामगार भी, जो पढ़ नहीं सकती, सिर्फ़ बोलकर अपने मालिक जैसा ही हिसाब रख सकती है। हर रुपया दोनों तरफ़ से पक्का होता है, सबकी अपनी भाषा में।",
+  ctaTwin: "▶ ब्राउज़र में लाइव डेमो देखें", ctaWa: "WhatsApp पर आज़माएँ", loopH: "काउंटरसाइन कैसे काम करता है",
+  c1h: "वह बोलती है", c1: "हिंदी, मराठी या मिली-जुली भाषा में WhatsApp वॉइस नोट। पूरा हफ़्ता एक साँस में भी।",
+  c2h: "वह दोहराता है", c2: "हर रकम उसकी भाषा में बोलकर सुनाई जाती है, और सेव होने से पहले नियमों से जाँची जाती है।",
+  c3h: "वह कहती है “भेजो”", c3: "उसके कहे बिना मालिक तक कुछ नहीं जाता। मालिक को एक टैप वाला मैसेज मिलता है: 1 पक्का, या 2 फ़र्क़।",
+  c4h: "वह कुछ भी पूछ सकती है", c4: "“मेरा एडवांस कितना बाकी है?” का जवाब उसके पक्के रिकॉर्ड से। हक़ के सवालों का जवाब वेब से जाँचकर, स्रोत के साथ।",
+  waH: "WhatsApp पर आज़माएँ", w1: "यह कोड WhatsApp पर काउंटरसाइन नंबर पर भेजें (Twilio टेस्ट नंबर, सिर्फ़ एक बार):",
+  w2: "कोई भी मैसेज भेजें, जैसे “नमस्ते”। स्वागत सुनाई देगा और आपके रिकॉर्ड का लिंक मिलेगा। उसे लैपटॉप पर खोलें।",
+  w3: "वॉइस नोट भेजें: “शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी” और कहें “हाँ”। रिकॉर्ड पेज पर “मालिक को इसी पेज पर जोड़ें” दबाएँ।",
+  w4: "फिर: “शर्मा मैडम ने पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा” → “हाँ भेजो” → रिकॉर्ड पेज पर 1 दबाएँ → पूछें “मेरा एडवांस कितना बाकी है?”",
+  waOff: "इस सर्वर पर WhatsApp अभी चालू नहीं है। ब्राउज़र डेमो वही इंजन इस्तेमाल करता है।",
+  footL: "हैकाथॉन प्रोटोटाइप। “पक्का” का मतलब है मालिक के रजिस्टर्ड फ़ोन नंबर से पक्का किया गया; यह क़ानूनी सबूत नहीं है। रिकॉर्ड आपस में जुड़े हैं ताकि बाद का बदलाव दिख जाए, और काउंटरसाइन से कभी कोई पैसा न दिया जाता है न काटा जाता है। सिर्फ़ डेमो डेटा।",
+});
 fetch("/api/config").then(r => r.json()).then(c => {
   if (c.sandbox_join) document.getElementById("join").textContent = c.sandbox_join;
   document.getElementById("num").textContent = c.whatsapp_number;

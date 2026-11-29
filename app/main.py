@@ -177,6 +177,7 @@ def record_data(w):
             d = dict(e)
             d["status_effective"] = calc.effective_status(d)
             d["summary_en"] = entry_summary(d, h["label"], "en", td)
+            d["summary_hi"] = entry_summary(d, h["label"], "hi", td)
             d["entry_hash"] = (d["entry_hash"] or "")[:10]
             d.pop("prev_hash", None)
             entries.append(d)
@@ -282,9 +283,27 @@ def _web_employers(key):
     for h in db.households_for_worker(w["id"]):
         if h["employer_id"]:
             e = db.person_by_id(h["employer_id"])
-            if e and e["address"].startswith("web:") and e not in emps:
+            if e and e["address"].startswith("web:") and e["id"] not in [x["id"] for x in emps]:
                 emps.append(e)
     return w, emps
+
+
+@app.post("/api/record/{key}/demo-employer")
+async def record_demo_employer(key: str, req: Request, bg: BackgroundTasks):
+    """Demo convenience for one-phone Twilio trials: link a home's employer to the panel on this page."""
+    w = db.q("SELECT * FROM people WHERE record_key=? AND role='worker'", (key,), one=True)
+    if not w:
+        raise HTTPException(404, "not found")
+    hid = int((await req.json()).get("household_id", 0))
+    h = db.household(hid)
+    if not h or h["worker_id"] != w["id"]:
+        raise HTTPException(404, "home not found")
+    addr = f"web:emp:{w['id']}"
+    e = db.get_person(addr)
+    eid = e["id"] if e else db.create_person(addr, "employer", "Employer (demo)", "en")
+    db.add_message(eid, "in", f"LINK {h['invite_code']}")
+    bg.add_task(process_text, eid, f"LINK {h['invite_code']}")
+    return {"ok": True}
 
 
 @app.get("/api/record/{key}/employer")

@@ -21,7 +21,14 @@ NO = {"नहीं", "नही", "nahi", "nahin", "nai", "ना", "na", "न�
 SEND = ("भेजो", "भेज दो", "भेजिए", "भेज", "bhejo", "bhej", "पाठव", "पाठवा", "पाठवून", "pathva", "pathav", "send")
 QUERY = ("हिसाब", "hisaab", "hisab", "हिशोब", "हिशेब", "hishob", "hisheb", "balance", "कितना मिलेगा", "कितने मिलेंगे",
          "किती मिळतील", "kitna milega", "total")
-LINK = ("जोड़ो", "जोडो", "जोड़", "jodo", "जोडा", "joda", "link", "connect")
+LINK = ("जोड़ो", "जोडो", "जोड़", "jodo", "जोडा", "joda", "connect")
+Q_WORDS = {"क्या", "कितना", "कितनी", "कितने", "कब", "कैसे", "क्यों", "कौन", "कहाँ", "कहां", "kya", "kitna", "kitni", "kitne", "kab",
+           "kaise", "kyun", "kyon", "kaun", "kahan", "काय", "किती", "केव्हा", "कसं", "कसे", "कशी", "कोण", "कुठे", "कधी", "what", "how",
+           "when", "why", "which", "who", "where"}
+MODAL = ("सकती", "सकते", "सकता", "चाहिए", "मिलेगी क्या", "शकते", "शकतो", "शकेन", "पाहिजे", "can i", "should")
+HELP = ("क्या कर सकती", "क्या कर सकते", "kya kar sakti", "मदद", "help", "कैसे इस्तेमाल", "कैसे चलाऊं", "काय करू शकते",
+        "काय करू शकता", "मदत", "क्या क्या कर")
+RECORD_LINK = ("रिकॉर्ड", "रेकॉर्ड", "record", "लिंक", "link")
 TYPE_KW = {
     "advance": ("एडवांस", "एडवान्स", "advance", "adv", "ऍडव्हान्स", "अॅडव्हान्स", "उचल", "uchal", "उधार", "udhaar", "udhar"),
     "leave": ("छुट्टी", "छुट्टियां", "chutti", "chhutti", "सुट्टी", "सुट्ट्या", "sutti", "रजा", "leave", "नहीं आई", "नाही आले",
@@ -170,8 +177,15 @@ def parse_worker(text, households, lang_hint=None, today=None):
     if not is_month_setup and _has(t, MONTH_KW) and _has(t, ("छुट्टी", "सुट्टी", "सुट्ट्या", "chutti")) and len(amounts) >= 2 and etype == "leave":
         is_month_setup = True; etype = None
 
-    if _has(t, QUERY):
+    question = ("?" in text or bool(toks & Q_WORDS) or _has(t, MODAL))
+    if _has(t, HELP):
+        r["intent"] = "help"; r["confident"] = True
+    elif _has(t, QUERY) and not _has(t, ("बाकी", "बाक़ी", "baaki", "शिल्लक")):
         r["intent"] = "query_balance"; r["confident"] = True
+    elif _has(t, RECORD_LINK) and not amounts and not _has(t, LINK):
+        r["intent"] = "record_link"; r["confident"] = True
+    elif question and not (r["yes"] or r["no"]) and not is_month_setup:
+        r["intent"] = "question"; r["confident"] = True
     elif _has(t, LINK) and not amounts:
         r["intent"] = "link_employer"; r["confident"] = r["household_id"] is not None
     elif is_month_setup:
@@ -285,7 +299,7 @@ ENTRY_SCHEMA = {
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
-        "intent": {"type": "STRING", "enum": ["record_entry", "setup_household", "link_employer", "query_balance", "answer", "other"]},
+        "intent": {"type": "STRING", "enum": ["record_entry", "setup_household", "link_employer", "query_balance", "question", "help", "answer", "other"]},
         "entries": {"type": "ARRAY", "items": ENTRY_SCHEMA},
         "household": {"type": "STRING", "nullable": True},
         "monthly_pay": {"type": "NUMBER", "nullable": True},
@@ -308,6 +322,8 @@ Intents:
 - setup_household: she describes a NEW household's terms: name, monthly pay, paid leave days per month, deduction per extra leave day.
 - link_employer: she wants to connect a household's employer (जोड़ो/जोडा).
 - query_balance: she asks for her account/total (हिसाब/हिशोब).
+- question: any other question (how much advance is left, how many leaves, her rights, wages, schemes, anything).
+- help: she asks what you can do.
 - answer: just yes/no/send.
 - other: anything else.
 Rules: amounts are rupees as plain numbers (पंद्रह सौ = 1500, डेढ़ हज़ार = 1500, पंधराशे = 1500, 1.5k = 1500).
@@ -414,7 +430,7 @@ def understand_worker(text, households, lang_hint=None, today=None, state=None):
     # fast paths: short answers while waiting, and clear queries / link requests
     if waiting and rule["intent"] in ("answer", "amount_only"):
         return rule
-    if rule["intent"] in ("query_balance", "link_employer") and rule["confident"]:
+    if rule["intent"] in ("query_balance", "link_employer", "question", "help", "record_link") and rule["confident"]:
         return rule
     if rule["intent"] == "record_entry":
         rule["entries"] = parse_entries(text, households, lang_hint, today) or [_entry_from(rule, text)]

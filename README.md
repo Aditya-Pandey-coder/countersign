@@ -25,6 +25,10 @@ Two doors, one engine:
 
 - **Whole week in one voice note.** "इस हफ्ते शर्मा मैडम के यहाँ दो दिन छुट्टी ली, शर्मा मैडम ने पंद्रह सौ एडवांस दिया और कुलकर्णी दीदी ने दो सौ एक्स्ट्रा काम के दिए" becomes 3 entries with one numbered read-back. Fix one by voice ("दूसरी गलत है, बारह सौ") or drop it ("तीसरी हटाओ"). The employer confirms them one by one.
 - **Messy speech.** "Sharma aunty ne kal dedh hazaar diye the, agle mahine se paanch sau kaat lena", "1.5k", "नहीं गई", Marathi "पगारातून दोनशे कापले"... With a Gemini key the AI proposes the structure, and **every amount must pass the rule-based number guard**. Without a key, rules alone pass all 28 cases in `tests/test_messy_speech.py`.
+- **Ask anything.** "मेरा एडवांस कितना बाकी है?", "इस महीने कितनी छुट्टी ली?" are answered from **her confirmed record**: the AI may only use numbers that exist in it (otherwise plain code answers instead). General questions ("घरेलू कामगार को हफ़्ते में छुट्टी का हक़ है क्या?") get a short answer checked with **Gemini + Google Search**, with sources, and a line that a local domestic workers' union can help with her case. Without a key she gets an honest "I can't answer that yet".
+- **Help by voice.** "तुम क्या कर सकती हो?" explains everything in her language.
+- **English / हिंदी screens.** Every page has a Screen toggle (EN / हिंदी), separate from the worker's spoken language (हिंदी / मराठी).
+- **Self-serve WhatsApp.** Any phone that joins the sandbox gets a welcome plus a link to its shared record. On that page, "Link employer on this page" plays the employer (Twilio's trial allows one phone).
 - **Reply timer.** Each spoken reply shows "⏱ replied in X s" (from her message arriving to the voice reply being ready).
 
 ## Architecture
@@ -59,7 +63,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 Open http://localhost:8000/twin (Chrome, allow the microphone).
 
-Run tests: `pytest -q` (43 tests: end-to-end flows + 28 messy-speech cases, no keys needed).
+Run tests: `pytest -q` (46 tests: end-to-end flows, 28 messy-speech cases, question answering incl. a wrong-number AI answer being rejected; no keys needed).
 
 ### Keys
 | Key | Where |
@@ -72,6 +76,9 @@ Run tests: `pytest -q` (43 tests: end-to-end flows + 28 messy-speech cases, no k
 | `ADMIN_TOKEN` | any long random string |
 
 ## WhatsApp setup (Twilio sandbox)
+
+**If WhatsApp replies "standard auto-reply… configure a custom webhook":** Twilio can't reach your server yet. Your server needs a public https address (ngrok or Render), and that address must be pasted into the sandbox's "When a message comes in" box (see below).
+
 
 1. Twilio Console → Messaging → Try it out → **Send a WhatsApp message**. From both demo phones, send the `join <words>` code to the sandbox number.
 2. Expose your server: deploy to Render (below) or run `ngrok http 8000` and put the https URL in `PUBLIC_BASE_URL`.
