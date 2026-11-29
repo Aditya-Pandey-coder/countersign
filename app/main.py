@@ -248,19 +248,60 @@ def _admin(token):
 
 @app.post("/api/admin/seed-whatsapp")
 async def seed_whatsapp(req: Request):
-    """Set up a WhatsApp demo pair: worker and employer numbers, both already joined to the Twilio sandbox."""
+    """Set up a WhatsApp demo. worker_phone must have joined the Twilio sandbox.
+    employer_phone is optional: Twilio's trial allows one connected phone, so by default the employer
+    uses the browser panel on the record page (same engine, same records)."""
     b = await req.json()
     _admin(b.get("token"))
-    wa = "whatsapp:" + b["worker_phone"].replace("whatsapp:", "").replace(" ", "")
-    ea = "whatsapp:" + b["employer_phone"].replace("whatsapp:", "").replace(" ", "")
+    norm = lambda n: "whatsapp:" + n.replace("whatsapp:", "").replace(" ", "")
+    wa = norm(b["worker_phone"])
+    ea = norm(b["employer_phone"]) if b.get("employer_phone") else None
     lang = b.get("lang", "hi")
-    for a in (wa, ea):
+    for a in filter(None, (wa, ea)):
         old = db.get_person(a)
         if old:
             db.x("UPDATE people SET address=? WHERE id=?", (f"retired:{uuid.uuid4().hex}", old["id"]))
         db.x("DELETE FROM sessions WHERE address=?", (a,))
-    eid = db.create_person(ea, "employer", b.get("employer_name", "Mrs. Sharma"), "en")
     wid = db.create_person(wa, "worker", b.get("worker_name", "Sunita"), lang)
+    eid = db.create_person(ea or f"web:emp:{wid}", "employer", b.get("employer_name", "Mrs. Sharma"), "en")
     engine.seed_worker(wid, eid, lang)
     w = db.person_by_id(wid)
-    return {"ok": True, "record_url": f"{config.PUBLIC_BASE_URL}/record/{w['record_key']}"}
+    return {"ok": True, "record_url": f"{config.PUBLIC_BASE_URL}/record/{w['record_key']}",
+            "employer": "whatsapp" if ea else "browser panel on the record page"}
+
+
+# ---------------- employer panel on the record page (for one-phone Twilio trials) ----------------
+def _web_employers(key):
+    w = db.q("SELECT * FROM people WHERE record_key=? AND role='worker'", (key,), one=True)
+    if not w:
+        raise HTTPException(404, "not found")
+    emps = []
+    for h in db.households_for_worker(w["id"]):
+        if h["employer_id"]:
+            e = db.person_by_id(h["employer_id"])
+            if e and e["address"].startswith("web:") and e not in emps:
+                emps.append(e)
+    return w, emps
+
+
+@app.get("/api/record/{key}/employer")
+def record_employer_feed(key: str):
+    w, emps = _web_employers(key)
+    if not emps:
+        return {"employer": None, "messages": [], "busy": False}
+    e = emps[0]
+    return {"employer": {"name": e["name"]}, "messages": [dict(m) for m in db.messages_for([e["id"]])],
+            "busy": delivery.is_busy(e["id"])}
+
+
+@app.post("/api/record/{key}/employer")
+async def record_employer_send(key: str, req: Request, bg: BackgroundTasks):
+    w, emps = _web_employers(key)
+    if not emps:
+        raise HTTPException(404, "no browser employer for this record")
+    text = ((await req.json()).get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "empty")
+    db.add_message(emps[0]["id"], "in", text)
+    bg.add_task(process_text, emps[0]["id"], text)
+    return {"ok": True}

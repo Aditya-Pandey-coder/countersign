@@ -40,6 +40,8 @@ TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
 TWILIO_WHATSAPP_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")
 TWILIO_SANDBOX_JOIN = os.getenv("TWILIO_SANDBOX_JOIN", "")      # e.g. "join example-word"
 VALIDATE_TWILIO_SIGNATURE = _bool("VALIDATE_TWILIO_SIGNATURE", False)
+# Send the written text too after a voice note? Off by default: halves Twilio trial usage (100 free messages).
+WA_TEXT_WITH_VOICE = _bool("WA_TEXT_WITH_VOICE", False)
 
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "change-me")

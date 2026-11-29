@@ -72,12 +72,15 @@ Run tests: `pytest -q` (12 end-to-end tests, no keys needed).
 3. Sandbox settings → **When a message comes in**: `https://<PUBLIC_BASE_URL>/webhook/twilio`, method **POST**. Save.
 4. From the worker phone, send "नमस्ते" (or a voice note). Follow the spoken instructions.
 
-**Fast demo setup** (both phones already joined the sandbox), which creates Sunita + Sharma madam with confirmed terms:
+**Fast demo setup.** Twilio's trial connects **one phone at a time**, so by default the worker uses real WhatsApp and the employer uses the browser panel on the record page (same engine, same records):
 ```bash
 curl -X POST $PUBLIC_BASE_URL/api/admin/seed-whatsapp -H 'content-type: application/json' \
-  -d '{"token":"<ADMIN_TOKEN>","worker_phone":"+91XXXXXXXXXX","employer_phone":"+91YYYYYYYYYY","lang":"hi"}'
+  -d '{"token":"<ADMIN_TOKEN>","worker_phone":"+91XXXXXXXXXX","lang":"hi"}'
 ```
-It returns a `record_url`. Open it on the projector to show the shared record updating live.
+It returns a `record_url`: open it on the laptop. Left side: the shared record. Right side: the employer's one-tap panel.
+(With a paid Twilio number you can add `"employer_phone":"+91YYYYYYYYYY"` to put the employer on WhatsApp too.)
+
+Replies are voice notes only by default, which halves Twilio trial usage (100 free messages). Set `WA_TEXT_WITH_VOICE=true` to also send the text.
 
 Sandbox notes: only numbers that joined can receive messages; voice notes and free-form replies work inside the 24-hour window after the user's last message. If a phone stops receiving, send any message (or the join code) again.
 

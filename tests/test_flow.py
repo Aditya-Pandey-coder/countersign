@@ -183,3 +183,19 @@ def test_tamper_detected():
     db.x("UPDATE entries SET amount=amount+1 WHERE id=(SELECT MAX(id) FROM entries)")
     assert not db.verify_chain()["ok"]
     db.x("UPDATE entries SET amount=amount-1 WHERE id=(SELECT MAX(id) FROM entries)")
+
+
+def test_one_phone_mode_browser_employer():
+    from app import db, config
+    config.ADMIN_TOKEN = "t0ken"
+    r = c.post("/api/admin/seed-whatsapp", json={"token": "t0ken", "worker_phone": "+919111111111"}).json()
+    key = r["record_url"].rsplit("/", 1)[1]
+    W = "whatsapp:+919111111111"
+    c.post("/webhook/twilio", data={"From": W, "Body": "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "MessageSid": "SMone1"})
+    c.post("/webhook/twilio", data={"From": W, "Body": "हाँ भेजो", "MessageSid": "SMone2"})
+    ef = c.get(f"/api/record/{key}/employer").json()
+    assert ef["employer"] and "1,500 advance" in ef["messages"][-1]["text"]
+    assert c.post(f"/api/record/{key}/employer", json={"text": "1"}).status_code == 200
+    rec = c.get(f"/api/record/{key}").json()
+    adv = [e for e in rec["households"][0]["entries"] if e["type"] == "advance"][0]
+    assert adv["status"] == "CONFIRMED"

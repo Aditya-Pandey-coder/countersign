@@ -29,8 +29,11 @@ def deliver(outs):
         urls = speech.speak(o.text, p["language"]) if o.speak else {}
         db.add_message(p["id"], "out", o.text, o.text_en if o.speak else None, urls.get("wav"))
         if p["address"].startswith("whatsapp:"):
+            voice_sent = False
             if urls.get("ogg"):
-                twilio_client.send(p["address"], media_url=config.PUBLIC_BASE_URL + urls["ogg"])
+                voice_sent = bool(twilio_client.send(p["address"], media_url=config.PUBLIC_BASE_URL + urls["ogg"]))
+            if voice_sent and not config.WA_TEXT_WITH_VOICE:
+                continue  # voice-only: the worker hears it; the record page shows the text
             body = o.text
             if o.speak and o.text_en:
                 body += f"\n\n_{o.text_en}_"
