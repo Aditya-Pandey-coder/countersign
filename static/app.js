@@ -60,7 +60,8 @@ function bubble(m, opts = {}) {
   const body = esc(m.text).replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/(https?:\/\/\S+)/g, '<a href="$1" target="_blank">$1</a>');
   const gl = m.text_en ? `<span class="gl">${esc(m.text_en)}</span>` : "";
   const mic = me && m.audio_url ? `<span class="mic">🎤 voice note · transcript:</span><br>` : "";
-  return `<div class="b ${me ? "me" : ""}" data-id="${m.id}">${me ? mic : audio}${body}${gl}<span class="tm">${hhmm(m.created_at)}</span>${opts.extra || ""}</div>`;
+  const lat = (m.latency_ms && m.audio_url) ? `<span class="lat" title="From her message arriving to this spoken reply being ready (speech-to-text, understanding, number check, voice)">⏱ replied in ${(m.latency_ms / 1000).toFixed(1)} s</span>` : "";
+  return `<div class="b ${me ? "me" : ""}" data-id="${m.id}">${me ? mic : audio}${body}${gl}<span class="tm">${lat}${hhmm(m.created_at)}</span>${opts.extra || ""}</div>`;
 }
 
 // ---------- voice capture ----------

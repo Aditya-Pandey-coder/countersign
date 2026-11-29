@@ -60,7 +60,8 @@ def normalize(text: str) -> str:
     t = (text or "").translate(DEV_DIGITS).lower()
     t = re.sub(r"(?<=\d),(?=\d)", "", t)          # 1,500 -> 1500
     t = t.replace("₹", " ").replace("rs.", " ").replace("rs", " ")
-    t = re.sub(r"[।,.!?;:()\"'\-–/]", " ", t)
+    t = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", t)          # keep 1.5, drop other dots
+    t = re.sub(r"[।,!?;:()\"'\-–/]", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 

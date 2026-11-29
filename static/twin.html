@@ -45,8 +45,10 @@
 <script src="/static/app.js"></script>
 <script>
 const TRIES = {
-  hi: ["शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "हाँ भेजो", "शर्मा मैडम के यहाँ आज छुट्टी ली", "शर्मा मैडम का हिसाब बताओ", "कुलकर्णी दीदी को जोड़ो"],
-  mr: ["शर्मा मॅडमनी आज पंधराशे उचल दिली, दर महिन्याला पाचशे कापले जातील", "हो पाठवा", "शर्मा मॅडमकडे आज सुट्टी घेतली", "शर्मा मॅडमचा हिशोब सांगा"],
+  hi: ["इस हफ्ते शर्मा मैडम के यहाँ दो दिन छुट्टी ली, शर्मा मैडम ने पंद्रह सौ एडवांस दिया और कुलकर्णी दीदी ने दो सौ एक्स्ट्रा काम के दिए",
+       "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "हाँ भेजो", "दूसरी गलत है, बारह सौ", "शर्मा मैडम के यहाँ आज छुट्टी ली", "शर्मा मैडम का हिसाब बताओ", "कुलकर्णी दीदी को जोड़ो"],
+  mr: ["शर्मा मॅडमनी पंधराशे उचल दिली आणि कुलकर्णी ताईंकडे काल सुट्टी घेतली",
+       "शर्मा मॅडमनी आज पंधराशे उचल दिली, दर महिन्याला पाचशे कापले जातील", "हो पाठवा", "शर्मा मॅडमकडे आज सुट्टी घेतली", "शर्मा मॅडमचा हिशोब सांगा"],
 };
 let LANG = localStorage.getItem("cs_lang") || "hi";
 let SID = localStorage.getItem("cs_sid_" + LANG) || "";
@@ -109,7 +111,7 @@ function speakBrowser(text) {
 async function poll() {
   if (!SID) return;
   let f; try { f = await (await fetch("/api/sim/feed?sid=" + SID)).json(); } catch { return; }
-  const sig = JSON.stringify([f.worker.map(m => m.id + (m.audio_url || "")), f.employer.map(m => m.id), f.busy, f.record.chain, f.record.households.map(h => h.entries.map(e => e.status_effective))]);
+  const sig = JSON.stringify([f.worker.map(m => m.id + (m.audio_url || "") + (m.latency_ms || "")), f.employer.map(m => m.id), f.busy, f.record.chain, f.record.households.map(h => h.entries.map(e => e.status_effective))]);
   if (sig === lastSig) return; lastSig = sig;
   // worker chat
   const wc = $("#wchat");

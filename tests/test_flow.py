@@ -199,3 +199,40 @@ def test_one_phone_mode_browser_employer():
     rec = c.get(f"/api/record/{key}").json()
     adv = [e for e in rec["households"][0]["entries"] if e["type"] == "advance"][0]
     assert adv["status"] == "CONFIRMED"
+
+
+def test_whole_week_in_one_voice_note():
+    sid = new_session()
+    f = say(sid, "worker", "इस हफ्ते शर्मा मैडम के यहाँ दो दिन छुट्टी ली, शर्मा मैडम ने पंद्रह सौ एडवांस दिया और कुलकर्णी दीदी ने दो सौ एक्स्ट्रा काम के दिए")
+    m = last(f, "worker")
+    assert "3 बातें" in m and "पहली" in m and "दूसरी" in m and "तीसरी" in m and "1,500" in m and "200" in m, m
+    f = say(sid, "worker", "दूसरी गलत है, बारह सौ")
+    m = last(f, "worker")
+    assert "1,200" in m and "1,500" not in m, m
+    f = say(sid, "worker", "हाँ भेजो")
+    w_msgs = [x["text"] for x in f["worker"] if x["direction"] == "out"][-3:]
+    assert any("कुलकर्णी" in x and "नोट" in x for x in w_msgs), w_msgs      # unlinked home -> her note
+    assert "(1 more after this)" in last(f, "employer")
+    f = say(sid, "employer", "1")
+    assert "Reply *1*" in last(f, "employer")                                # next item is offered
+    f = say(sid, "employer", "1")
+    sh = hh(f, 0)
+    new = [e for e in sh["entries"] if e["transcript"] != "(demo seed)"]
+    assert len(new) == 2 and all(e["status"] == "CONFIRMED" for e in new)
+    adv = [e for e in new if e["type"] == "advance"][0]
+    assert adv["amount"] == 1200
+    assert sh["payday"]["leave_days"] == 4 and sh["payday"]["leave_cut"] == 200
+
+
+def test_whole_week_remove_and_missing_amount():
+    sid = new_session()
+    f = say(sid, "worker", "शर्मा मैडम ने एडवांस दिया और कल छुट्टी ली")
+    assert "कितने पैसे" in last(f, "worker"), last(f, "worker")
+    f = say(sid, "worker", "पांच सौ")
+    m = last(f, "worker")
+    assert "2 बातें" in m and "500" in m, m
+    f = say(sid, "worker", "दूसरी हटाओ")
+    m = last(f, "worker")
+    assert "छुट्टी" not in m.split("हटा दी")[-1] and "500" in m, m
+    f = say(sid, "worker", "हाँ")
+    assert "भेजूँ" in last(f, "worker")

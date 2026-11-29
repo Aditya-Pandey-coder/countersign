@@ -12,6 +12,18 @@ T = {
         "hi": "नमस्ते! मैं काउंटरसाइन हूँ। मैं आपका हिसाब रखने में मदद करूँगी। पहले एक घर जोड़िए। ऐसे बोलिए: शर्मा मैडम, खाना, तीन हज़ार महीना, दो छुट्टी, ज़्यादा छुट्टी पर सौ रुपये।",
         "mr": "नमस्कार! मी काउंटरसाइन. मी तुमचा हिशोब ठेवायला मदत करेन. आधी एक घर जोडा. असं बोला: शर्मा मॅडम, स्वयंपाक, तीन हजार महिना, दोन सुट्ट्या, जास्त सुट्टीला शंभर रुपये.",
         "en": "Hello! I'm Countersign. I'll help keep your accounts. First add a home. Say: Sharma madam, cooking, 3,000 a month, 2 days off, 100 cut per extra day."},
+    "multi_head": {"hi": "{n} बातें सुनिए।", "mr": "{n} गोष्टी ऐका.", "en": "{n} things:"},
+    "multi_q": {"hi": "सब सही है? कोई गलत हो तो बोलिए, जैसे: दूसरी गलत है, बारह सौ।",
+                "mr": "सगळं बरोबर आहे का? काही चुकलं असेल तर सांगा, जसं: दुसरी चूक आहे, बाराशे.",
+                "en": "All correct? If one is wrong, say e.g.: the second is wrong, 1,200."},
+    "ask_send_multi": {"hi": "इन्हें भेजूँ?", "mr": "हे पाठवू का?", "en": "Send these?"},
+    "ask_amount_for": {"hi": "{what} के लिए कितने पैसे? सिर्फ़ रकम बोलिए।", "mr": "{what} साठी किती पैसे? फक्त रक्कम बोला.",
+                       "en": "How much for the {what}? Just say the amount."},
+    "which_house_for": {"hi": "{what} किस घर की बात है? {list}", "mr": "{what} कोणत्या घराची गोष्ट आहे? {list}",
+                        "en": "Which home is the {what} for? {list}"},
+    "removed": {"hi": "ठीक है, वह हटा दी।", "mr": "ठीक आहे, ती काढली.", "en": "OK, removed that one."},
+    "saved_some_notes": {"hi": "{hh} जुड़ी नहीं हैं, इसलिए वह बात आपकी नोट में है।", "mr": "{hh} जोडलेल्या नाहीत, म्हणून ती गोष्ट तुमच्या नोंदीत आहे.",
+                         "en": "{hh} isn't linked, so that one is saved as your note."},
     "confirm_q": {"hi": "सही है?", "mr": "बरोबर आहे का?", "en": "Correct?"},
     "ask_send": {"hi": "{hh} को भेजूँ?", "mr": "{hh} ला पाठवू का?", "en": "Send it to {hh}?"},
     "saved_note": {"hi": "ठीक है, आपकी नोट में सेव हो गया।", "mr": "ठीक आहे, तुमच्या नोंदीत सेव्ह झालं.", "en": "OK, saved as your own note."},
@@ -82,6 +94,10 @@ TYPE_WORD = {
     "deduction": {"hi": "कटौती", "mr": "कपात", "en": "deduction"},
     "salary_paid": {"hi": "तनख्वाह मिली", "mr": "पगार मिळाला", "en": "salary paid"},
 }
+
+
+ORDINALS = {"hi": ["पहली", "दूसरी", "तीसरी", "चौथी", "पाँचवीं", "छठी"], "mr": ["पहिली", "दुसरी", "तिसरी", "चौथी", "पाचवी", "सहावी"],
+            "en": ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"]}
 
 
 def t(key, lang, **kw):

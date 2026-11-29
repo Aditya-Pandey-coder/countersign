@@ -6,7 +6,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from . import calc, config, db, nlu
-from .i18n import employer_summary, entry_summary, money, t, MONTHS, TYPE_WORD
+from .i18n import employer_summary, entry_summary, money, t, MONTHS, ORDINALS, TYPE_WORD
 from .numbers import find_amounts
 
 
@@ -48,6 +48,8 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
     addr = person["address"]
     st = db.get_state(addr)
     st.setdefault("queue", [])
+    if st.get("draft") and not st.get("drafts"):          # sessions from older versions
+        st["drafts"] = [st.pop("draft")]
     households = db.households_for_worker(person["id"])
     r = nlu.understand_worker(text, households, lang_hint, td, st)
     lang = r["lang"]
@@ -59,9 +61,10 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
 
     def finish(new_state="idle", **extra):
         st["state"] = new_state
-        for k in ("draft", "entry_id", "terms_draft"):
-            if k not in extra and new_state == "idle":
-                st.pop(k, None)
+        if new_state == "idle":
+            for k in ("drafts", "entry_id", "entry_ids", "terms_draft", "slot", "send_now"):
+                if k not in extra:
+                    st.pop(k, None)
         st.update(extra)
         if st["state"] == "idle" and st["queue"]:
             eid = st["queue"].pop(0)
@@ -73,54 +76,65 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
         db.save_state(addr, st)
         return outs
 
+    drafts = st.get("drafts") or []
+
     # ---------- waiting for an answer ----------
-    if state == "confirm_draft" and st.get("draft"):
-        d = st["draft"]
+    if state == "confirm_draft" and drafts:
+        idx = _which_item(text, len(drafts))
+        if idx is not None and len(drafts) > 1:
+            if _is_remove(text):
+                drafts.pop(idx)
+                if not drafts:
+                    outs.append(_say(pid, "removed", lang)); return finish()
+                outs.append(_say(pid, "removed", lang))
+                return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
+            amt = _correction_amount(text, drafts[idx], skip_index=True)
+            if amt and drafts[idx]["type"] != "leave":
+                drafts[idx]["amount"] = amt
+                return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
         if r["yes"] and not r["no"]:
-            return _commit_draft(person, st, d, r["send"], lang, outs, finish)
+            return _commit_drafts(person, drafts, r["send"], lang, outs, finish)
         if r["no"] or r["intent"] == "amount_only":
-            amt = _correction_amount(text, d)
-            if amt and d["type"] != "leave":
-                d["amount"] = amt
-                outs.append(_readback(pid, d, lang, td))
-                return finish("confirm_draft", draft=d)
+            amt = _correction_amount(text, drafts[0])
+            if amt and len(drafts) == 1 and drafts[0]["type"] != "leave":
+                drafts[0]["amount"] = amt
+                return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
             if r["intent"] != "record_entry":
                 outs.append(_say(pid, "repeat", lang))
                 return finish()
         elif r["intent"] != "record_entry":
-            outs.append(_readback(pid, d, lang, td))
-            return finish("confirm_draft", draft=d)
-        # a fresh record_entry replaces the draft: fall through
+            outs.append(_readback(pid, drafts, lang, td))
+            return finish("confirm_draft", drafts=drafts)
+        # a fresh report replaces the drafts: fall through
 
-    elif state == "ask_amount" and st.get("draft"):
-        d = st["draft"]
-        amts = find_amounts(text)
-        if amts:
-            d["amount"] = int(amts[-1])
-            outs.append(_readback(pid, d, lang, td))
-            return finish("confirm_draft", draft=d)
+    elif state == "collect" and drafts:
+        slot = st.get("slot") or {}
+        i, need = slot.get("i", 0), slot.get("need")
+        if need == "amount":
+            amts = find_amounts(text)
+            if amts:
+                drafts[i]["amount"] = int(amts[-1])
+                return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
+        elif need == "house":
+            hid = nlu.match_household(nlu.normalize(text), households)
+            if hid:
+                for d in drafts:
+                    if not d.get("household_id"):
+                        d["household_id"] = hid
+                return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
         if r["no"]:
             outs.append(_say(pid, "repeat", lang)); return finish()
-        outs.append(_say(pid, "ask_amount", lang)); return finish("ask_amount", draft=d)
-
-    elif state == "ask_house" and st.get("draft"):
-        d = st["draft"]
-        hid = nlu.match_household(nlu.normalize(text), households)
-        if hid:
-            d["household_id"] = hid
-            return _continue_draft(pid, d, lang, td, outs, finish)
         if r["intent"] != "record_entry":
-            outs.append(_say(pid, "which_house", lang, list=", ".join(h["label"] for h in households)))
-            return finish("ask_house", draft=d)
+            return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
 
-    elif state == "confirm_send" and st.get("entry_id"):
-        e = db.entry(st["entry_id"])
+    elif state == "confirm_send" and (st.get("entry_ids") or st.get("entry_id")):
+        ids = st.get("entry_ids") or [st["entry_id"]]
         if (r["yes"] or r["send"]) and not r["no"]:
-            outs += _send_entry(person, e, lang)
+            outs += _send_entries(person, [db.entry(i) for i in ids], lang)
             return finish()
         if r["no"]:
             outs.append(_say(pid, "saved_note", lang)); return finish()
-        # she moved on to something else: entry stays as her note
+        # she moved on: entries stay as her notes
 
     elif state == "confirm_terms" and st.get("terms_draft"):
         d = st["terms_draft"]
@@ -186,17 +200,19 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
         return finish("confirm_terms", terms_draft=d)
 
     if intent == "record_entry":
-        d = {"household_id": r["household_id"], "type": r["entry_type"] or "advance", "amount": r["amount"],
-             "leave_days": r["leave_days"], "event_date": r["event_date"], "repay_per_month": r["repay_per_month"],
-             "transcript": text, "language": lang, "audio_sha256": audio_sha, "send": r["send"]}
-        if r.get("_guard_rejected") and d["type"] != "leave":
-            d["amount"] = None
         if not households:
             outs.append(_say(pid, "no_house", lang)); return finish()
-        if not d["household_id"]:
-            outs.append(_say(pid, "which_house", lang, list=", ".join(h["label"] for h in households)))
-            return finish("ask_house", draft=d)
-        return _continue_draft(pid, d, lang, td, outs, finish)
+        entries = r.get("entries") or []
+        drafts = []
+        for e in entries[:6]:
+            drafts.append({"household_id": e.get("household_id"), "type": e.get("type") or "advance",
+                           "amount": e.get("amount"), "leave_days": e.get("leave_days"),
+                           "event_date": e.get("event_date") or td.isoformat(), "repay_per_month": e.get("repay_per_month"),
+                           "transcript": text, "language": lang, "audio_sha256": audio_sha})
+        if not drafts:
+            outs.append(_say(pid, "not_understood", lang)); return finish()
+        st["send_now"] = bool(r["send"])
+        return _continue_drafts(pid, drafts, lang, td, outs, finish, households)
 
     if not households:
         outs.append(_say(pid, "welcome", lang))
@@ -205,51 +221,121 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
     return finish()
 
 
-def _correction_amount(text, d):
-    amts = [a for a in find_amounts(text) if a != d.get("repay_per_month")]
+INDEX_WORDS = [("पहली", "पहला", "पहले", "पहिली", "पहिला", "first", "pehli", "pehla", "एक नंबर"),
+               ("दूसरी", "दूसरा", "दूसरे", "दुसरी", "दुसरा", "second", "doosri", "dusri", "dusra", "दो नंबर"),
+               ("तीसरी", "तीसरा", "तिसरी", "तिसरा", "third", "teesri", "tisri", "तीन नंबर"),
+               ("चौथी", "चौथा", "fourth", "चार नंबर"),
+               ("पाँचवीं", "पांचवीं", "पाचवी", "fifth")]
+REMOVE_WORDS = ("हटाओ", "हटा दो", "हटा दीजिए", "निकालो", "निकाल दो", "मत लिखो", "remove", "delete", "काढा", "काढून टाका", "रद्द")
+
+
+def _which_item(text, n):
+    t = nlu.normalize(text)
+    for i, words in enumerate(INDEX_WORDS[:n]):
+        if any(w in t for w in words):
+            return i
+    return None
+
+
+def _is_remove(text):
+    t = nlu.normalize(text)
+    return any(w in t for w in REMOVE_WORDS)
+
+
+def _correction_amount(text, d, skip_index=False):
+    t = text
+    if skip_index:
+        t = nlu.normalize(text)
+        for words in INDEX_WORDS:
+            for w in words:
+                t = t.replace(w, " ")
+        t = t.replace("नंबर", " ")
+    amts = [a for a in find_amounts(t) if a != d.get("repay_per_month")]
     return int(amts[-1]) if amts else None
 
 
-def _continue_draft(pid, d, lang, td, outs, finish):
-    if d["type"] != "leave" and not d.get("amount"):
-        outs.append(_say(pid, "ask_amount", lang))
-        return finish("ask_amount", draft=d)
-    outs.append(_readback(pid, d, lang, td))
-    return finish("confirm_draft", draft=d)
+def _continue_drafts(pid, drafts, lang, td, outs, finish, households):
+    """Ask for whatever is missing (home, amount), one question at a time; then read everything back."""
+    for i, d in enumerate(drafts):
+        what = TYPE_WORD[d["type"]][lang]
+        if not d.get("household_id"):
+            key = "which_house_for" if len(drafts) > 1 else "which_house"
+            outs.append(_say(pid, key, lang, what=what, list=", ".join(h["label"] for h in households)))
+            return finish("collect", drafts=drafts, slot={"i": i, "need": "house"})
+        if d["type"] != "leave" and not d.get("amount"):
+            if len(drafts) > 1:
+                outs.append(_say(pid, "ask_amount_for", lang, what=what))
+            else:
+                outs.append(_say(pid, "ask_amount", lang))
+            return finish("collect", drafts=drafts, slot={"i": i, "need": "amount"})
+    outs.append(_readback(pid, drafts, lang, td))
+    return finish("confirm_draft", drafts=drafts)
 
 
-def _readback(pid, d, lang, td):
-    h = db.household(d["household_id"])
-    parts = [(entry_summary(d, _hh_label(h), lang, td), entry_summary(d, _hh_label(h), "en", td))]
-    terms = db.current_terms(h["id"])
-    if d.get("amount") and terms and terms["monthly_pay"] and d["amount"] > terms["monthly_pay"] and d["type"] != "salary_paid":
+def _readback(pid, drafts, lang, td):
+    if isinstance(drafts, dict):
+        drafts = [drafts]
+    parts = []
+    if len(drafts) > 1:
+        parts.append(t("multi_head", lang, n=len(drafts)))
+    big = False
+    for i, d in enumerate(drafts):
+        h = db.household(d["household_id"])
+        n_s, e_s = entry_summary(d, _hh_label(h), lang, td), entry_summary(d, _hh_label(h), "en", td)
+        if len(drafts) > 1:
+            n_s, e_s = f"{ORDINALS[lang][i]}: {n_s}", f"{ORDINALS['en'][i]}: {e_s}"
+        parts.append((n_s, e_s))
+        terms = db.current_terms(h["id"])
+        if d.get("amount") and terms and terms["monthly_pay"] and d["amount"] > terms["monthly_pay"] and d["type"] != "salary_paid":
+            big = True
+    if big:
         parts.append(t("big_amount", lang))
-    parts.append(t("confirm_q", lang))
+    parts.append(t("multi_q" if len(drafts) > 1 else "confirm_q", lang))
     native, en = _join(parts, lang)
     return Out(pid, native, en, True)
 
 
-def _commit_draft(person, st, d, send_now, lang, outs, finish):
+def _commit_drafts(person, drafts, send_now, lang, outs, finish):
     pid = person["id"]
-    eid = db.add_entry(household_id=d["household_id"], created_by="worker", type=d["type"], amount=d.get("amount"),
-                       leave_days=d.get("leave_days"), event_date=d["event_date"], repay_per_month=d.get("repay_per_month"),
-                       transcript=d.get("transcript"), audio_sha256=d.get("audio_sha256"), language=lang, status="NOTED")
-    h = db.household(d["household_id"])
-    if not h["employer_id"]:
-        outs.append(_say(pid, "not_linked", lang, hh=_hh_label(h)))
+    st_send = db.get_state(person["address"]).get("send_now")
+    ids, unlinked = [], []
+    for d in drafts:
+        eid = db.add_entry(household_id=d["household_id"], created_by="worker", type=d["type"], amount=d.get("amount"),
+                           leave_days=d.get("leave_days"), event_date=d["event_date"], repay_per_month=d.get("repay_per_month"),
+                           transcript=d.get("transcript"), audio_sha256=d.get("audio_sha256"), language=lang, status="NOTED")
+        h = db.household(d["household_id"])
+        (ids if h["employer_id"] else unlinked).append(eid)
+    for eid in unlinked:
+        h = db.household(db.entry(eid)["household_id"])
+        key = "saved_some_notes" if ids else "not_linked"
+        outs.append(_say(pid, key, lang, hh=_hh_label(h)))
+    if not ids:
         return finish()
-    if send_now or d.get("send"):
-        outs += _send_entry(person, db.entry(eid), lang)
+    if send_now or st_send:
+        outs += _send_entries(person, [db.entry(i) for i in ids], lang)
         return finish()
-    outs.append(_say(pid, "ask_send", lang, hh=_hh_label(h)))
-    return finish("confirm_send", entry_id=eid)
+    if len(ids) == 1:
+        h = db.household(db.entry(ids[0])["household_id"])
+        outs.append(_say(pid, "ask_send", lang, hh=_hh_label(h)))
+    else:
+        outs.append(_say(pid, "ask_send_multi", lang))
+    return finish("confirm_send", entry_ids=ids)
 
 
-def _send_entry(person, e, lang):
-    h = db.household(e["household_id"])
-    db.set_entry_status(e["id"], "SENT", "worker")
-    outs = [_say(person["id"], "sent", lang, hh=_hh_label(h))]
-    outs += _maybe_prompt_employer(h["employer_id"])
+def _send_entries(person, entries, lang):
+    outs, employers, labels = [], [], []
+    for e in entries:
+        if not e or e["status"] != "NOTED":
+            continue
+        h = db.household(e["household_id"])
+        db.set_entry_status(e["id"], "SENT", "worker")
+        if h["employer_id"] not in employers:
+            employers.append(h["employer_id"]); labels.append(_hh_label(h))
+    if not employers:
+        return [_say(person["id"], "saved_note", lang)]
+    outs.append(_say(person["id"], "sent", lang, hh=", ".join(labels)))
+    for emp in employers:
+        outs += _maybe_prompt_employer(emp)
     return outs
 
 
@@ -341,6 +427,17 @@ def next_pending(eid):
     return (items[0][0], items[0][2]) if items else None
 
 
+def _pending_count(eid):
+    hs = db.q("SELECT id FROM households WHERE employer_id=?", (eid,))
+    ids = [h["id"] for h in hs]
+    if not ids:
+        return 0
+    qs = ",".join("?" * len(ids))
+    n = db.q(f"SELECT COUNT(*) c FROM entries WHERE status='SENT' AND created_by='worker' AND household_id IN ({qs})", ids, one=True)["c"]
+    n += db.q(f"SELECT COUNT(*) c FROM terms WHERE status='SENT' AND household_id IN ({qs})", ids, one=True)["c"]
+    return n
+
+
 def _employer_prompt(eid):
     p = next_pending(eid)
     if not p:
@@ -356,8 +453,10 @@ def _employer_prompt(eid):
     else:
         e = dict(row)
         diff_hint = "Reply *2* if different" if e["type"] == "leave" else "Reply *2 <amount>* if different (e.g. 2 1000)"
+        more = _pending_count(eid) - 1
+        tail = f"\n\n({more} more after this)" if more > 0 else ""
         body = (f"Countersign · {w['name']} recorded for your home:\n*{employer_summary(e, w['name'], today())}*\n\n"
-                f"Reply *1* to confirm\n{diff_hint}")
+                f"Reply *1* to confirm\n{diff_hint}{tail}")
     return Out(eid, body, None, False)
 
 

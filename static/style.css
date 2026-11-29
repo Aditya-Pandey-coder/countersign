@@ -105,3 +105,4 @@ button{font:inherit;cursor:pointer}
 .steps li{margin-bottom:8px}
 code{background:#EEF0F3;padding:2px 6px;border-radius:6px;font-size:13px}
 .foot{color:var(--muted);font-size:12.5px;max-width:980px;margin:0 auto;padding:10px 22px 40px}
+.b .lat{color:var(--teal);font-weight:600;margin-right:8px}

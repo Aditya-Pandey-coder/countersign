@@ -1,5 +1,6 @@
 import logging
 import secrets
+import time
 import uuid
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -50,7 +51,8 @@ def api_config():
 
 
 # ---------------- shared processing ----------------
-def process_text(person_id, text, lang_hint=None, audio_sha=None):
+def process_text(person_id, text, lang_hint=None, audio_sha=None, t0=None):
+    t0 = t0 or time.monotonic()
     p = db.person_by_id(person_id)
     delivery.set_busy(person_id, True)
     try:
@@ -58,7 +60,7 @@ def process_text(person_id, text, lang_hint=None, audio_sha=None):
             outs = engine.handle_employer(p, text)
         else:
             outs = engine.handle_worker(p, text, lang_hint, audio_sha)
-        delivery.deliver(outs)
+        delivery.deliver(outs, t0, person_id)
     except Exception:
         log.exception("processing failed")
         delivery.reply_text(person_id, "माफ़ कीजिए, कुछ गड़बड़ हुई। फिर से बोलिए।", "Sorry, something went wrong. Please try again.",
@@ -67,7 +69,8 @@ def process_text(person_id, text, lang_hint=None, audio_sha=None):
         delivery.set_busy(person_id, False)
 
 
-def process_audio(person_id, audio, filename, ctype, lang_hint=None):
+def process_audio(person_id, audio, filename, ctype, lang_hint=None, t0=None):
+    t0 = t0 or time.monotonic()
     p = db.person_by_id(person_id)
     delivery.set_busy(person_id, True)
     try:
@@ -84,7 +87,7 @@ def process_audio(person_id, audio, filename, ctype, lang_hint=None):
         db.add_message(person_id, "in", transcript, None, own_url)
     finally:
         delivery.set_busy(person_id, False)
-    process_text(person_id, transcript, lang_code, sha)
+    process_text(person_id, transcript, lang_code, sha, t0)
 
 
 # ---------------- web twin ----------------
@@ -120,7 +123,7 @@ async def sim_text(req: Request, bg: BackgroundTasks):
     if not text:
         raise HTTPException(400, "empty")
     db.add_message(p["id"], "in", text)
-    bg.add_task(process_text, p["id"], text, b.get("lang"))
+    bg.add_task(process_text, p["id"], text, b.get("lang"), None, time.monotonic())
     return {"ok": True}
 
 
@@ -136,7 +139,7 @@ async def sim_voice(bg: BackgroundTasks, sid: str = Form(...), role: str = Form(
     audio = await file.read()
     if len(audio) < 800:
         raise HTTPException(400, "recording too short")
-    bg.add_task(process_audio, p["id"], audio, file.filename or "audio.webm", file.content_type or "audio/webm", lang or None)
+    bg.add_task(process_audio, p["id"], audio, file.filename or "audio.webm", file.content_type or "audio/webm", lang or None, time.monotonic())
     return {"ok": True}
 
 

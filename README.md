@@ -21,6 +21,12 @@ Two doors, one engine:
 - **WhatsApp** (Twilio sandbox): the real channel.
 - **Web twin** (`/twin`): the same flow in a browser, side by side with the live shared record. Judges can try it instantly; it's also the backup if WhatsApp or venue Wi-Fi fails.
 
+## Voice upgrades
+
+- **Whole week in one voice note.** "इस हफ्ते शर्मा मैडम के यहाँ दो दिन छुट्टी ली, शर्मा मैडम ने पंद्रह सौ एडवांस दिया और कुलकर्णी दीदी ने दो सौ एक्स्ट्रा काम के दिए" becomes 3 entries with one numbered read-back. Fix one by voice ("दूसरी गलत है, बारह सौ") or drop it ("तीसरी हटाओ"). The employer confirms them one by one.
+- **Messy speech.** "Sharma aunty ne kal dedh hazaar diye the, agle mahine se paanch sau kaat lena", "1.5k", "नहीं गई", Marathi "पगारातून दोनशे कापले"... With a Gemini key the AI proposes the structure, and **every amount must pass the rule-based number guard**. Without a key, rules alone pass all 28 cases in `tests/test_messy_speech.py`.
+- **Reply timer.** Each spoken reply shows "⏱ replied in X s" (from her message arriving to the voice reply being ready).
+
 ## Architecture
 
 ```
@@ -53,7 +59,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 Open http://localhost:8000/twin (Chrome, allow the microphone).
 
-Run tests: `pytest -q` (12 end-to-end tests, no keys needed).
+Run tests: `pytest -q` (43 tests: end-to-end flows + 28 messy-speech cases, no keys needed).
 
 ### Keys
 | Key | Where |

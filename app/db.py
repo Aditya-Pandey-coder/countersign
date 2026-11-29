@@ -49,6 +49,10 @@ def conn():
             _conn = sqlite3.connect(str(config.DB_PATH), check_same_thread=False)
             _conn.row_factory = sqlite3.Row
             _conn.executescript(SCHEMA)
+            try:
+                _conn.execute("ALTER TABLE messages ADD COLUMN latency_ms INTEGER")
+            except sqlite3.OperationalError:
+                pass  # column already there
             _conn.commit()
         return _conn
 
@@ -202,9 +206,9 @@ def save_state(address, st):
       (address, json.dumps(st, ensure_ascii=False)))
 
 
-def add_message(pid, direction, text, text_en=None, audio_url=None):
-    return x("INSERT INTO messages(person_id,direction,text,text_en,audio_url,created_at) VALUES(?,?,?,?,?,?)",
-             (pid, direction, text, text_en, audio_url, now_iso()))
+def add_message(pid, direction, text, text_en=None, audio_url=None, latency_ms=None):
+    return x("INSERT INTO messages(person_id,direction,text,text_en,audio_url,created_at,latency_ms) VALUES(?,?,?,?,?,?,?)",
+             (pid, direction, text, text_en, audio_url, now_iso(), latency_ms))
 
 
 def set_message_audio(mid, url):

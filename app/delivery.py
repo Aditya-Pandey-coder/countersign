@@ -1,6 +1,7 @@
 """Sends engine output to the right channel: WhatsApp (Twilio) or the web twin (stored for polling)."""
 import logging
 import threading
+import time
 
 from . import config, db, speech, twilio_client
 
@@ -21,13 +22,19 @@ def is_busy(pid):
     return _busy.get(pid, 0) > 0
 
 
-def deliver(outs):
+def deliver(outs, t0=None, origin_id=None):
+    """t0/origin_id: when the triggering message arrived and who sent it, to time the first reply to that person."""
+    timed = False
     for o in outs:
         p = db.person_by_id(o.person_id)
         if not p:
             continue
         urls = speech.speak(o.text, p["language"]) if o.speak else {}
-        db.add_message(p["id"], "out", o.text, o.text_en if o.speak else None, urls.get("wav"))
+        lat = None
+        if t0 and not timed and o.person_id == origin_id:
+            lat, timed = int((time.monotonic() - t0) * 1000), True
+            log.info("reply latency %d ms", lat)
+        db.add_message(p["id"], "out", o.text, o.text_en if o.speak else None, urls.get("wav"), lat)
         if p["address"].startswith("whatsapp:"):
             voice_sent = False
             if urls.get("ogg"):
