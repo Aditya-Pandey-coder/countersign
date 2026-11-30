@@ -43,6 +43,13 @@ VALIDATE_TWILIO_SIGNATURE = _bool("VALIDATE_TWILIO_SIGNATURE", False)
 # Send the written text too after a voice note? Off by default: halves Twilio trial usage (100 free messages).
 WA_TEXT_WITH_VOICE = _bool("WA_TEXT_WITH_VOICE", False)
 
+# Meta WhatsApp Cloud API (free test number; works for up to 5 recipient phones)
+META_WA_TOKEN = os.getenv("META_WA_TOKEN", "")
+META_WA_PHONE_ID = os.getenv("META_WA_PHONE_ID", "")
+META_VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "countersign-verify")
+META_GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v23.0")
+META_DISPLAY_NUMBER = os.getenv("META_DISPLAY_NUMBER", "")      # e.g. +1 555 123 4567, shown in invites
+
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "change-me")
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
@@ -54,5 +61,6 @@ def features():
         "server_stt": bool(SARVAM_API_KEY),
         "server_tts": bool(SARVAM_API_KEY),
         "llm": bool(GEMINI_API_KEY),
-        "whatsapp": bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN),
+        "whatsapp": bool((TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN) or (META_WA_TOKEN and META_WA_PHONE_ID)),
+        "meta": bool(META_WA_TOKEN and META_WA_PHONE_ID),
     }

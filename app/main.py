@@ -7,7 +7,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import calc, config, db, delivery, engine, speech, twilio_client
+from . import calc, config, db, delivery, engine, meta_client, speech, twilio_client
 from .i18n import entry_summary
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -244,6 +244,54 @@ def handle_whatsapp(params):
     process_text(p["id"], body)
 
 
+# ---------------- WhatsApp (Meta Cloud API) ----------------
+@app.get("/webhook/meta")
+def meta_verify(req: Request):
+    q = req.query_params
+    if q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") == config.META_VERIFY_TOKEN:
+        return Response(q.get("hub.challenge", ""), media_type="text/plain")
+    raise HTTPException(403, "verify token mismatch")
+
+
+@app.post("/webhook/meta")
+async def meta_webhook(req: Request, bg: BackgroundTasks):
+    try:
+        body = await req.json()
+    except Exception:
+        return {"ok": True}
+    for entry in body.get("entry", []):
+        for ch in entry.get("changes", []):
+            v = ch.get("value", {})
+            names = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in v.get("contacts", [])}
+            for m in v.get("messages", []):
+                if db.mark_processed("meta:" + m.get("id", uuid.uuid4().hex)):
+                    bg.add_task(handle_meta_message, m, names.get(m.get("from")))
+    return {"ok": True}   # answer at once; replies are sent separately
+
+
+def handle_meta_message(m, profile_name=None):
+    addr = "wa:" + m.get("from", "")
+    p = db.get_person(addr)
+    body = ((m.get("text") or {}).get("body") or (m.get("button") or {}).get("text") or "").strip()
+    if not p:
+        role = "employer" if body.lower().startswith("link ") else "worker"
+        pid = db.create_person(addr, role, profile_name or ("Employer" if role == "employer" else "Worker"),
+                               "en" if role == "employer" else "hi")
+        p = db.person_by_id(pid)
+    if m.get("type") in ("audio", "voice"):
+        media = m.get("audio") or m.get("voice") or {}
+        audio, ct = meta_client.download_media(media.get("id"))
+        if not audio:
+            delivery.reply_text(p["id"], *COULD_NOT_HEAR["hi"], speak=p["role"] != "employer")
+            return
+        process_audio(p["id"], audio, "voice.ogg", ct or "audio/ogg")
+        return
+    if not body:
+        return
+    db.add_message(p["id"], "in", body)
+    process_text(p["id"], body)
+
+
 # ---------------- admin (demo setup) ----------------
 def _admin(token):
     if not token or token != config.ADMIN_TOKEN or config.ADMIN_TOKEN == "change-me":
@@ -257,7 +305,10 @@ async def seed_whatsapp(req: Request):
     uses the browser panel on the record page (same engine, same records)."""
     b = await req.json()
     _admin(b.get("token"))
-    norm = lambda n: "whatsapp:" + n.replace("whatsapp:", "").replace(" ", "")
+    if b.get("channel") == "meta":
+        norm = lambda n: "wa:" + "".join(ch for ch in n if ch.isdigit())
+    else:
+        norm = lambda n: "whatsapp:" + n.replace("whatsapp:", "").replace(" ", "")
     wa = norm(b["worker_phone"])
     ea = norm(b["employer_phone"]) if b.get("employer_phone") else None
     lang = b.get("lang", "hi")

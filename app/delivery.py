@@ -3,7 +3,7 @@ import logging
 import threading
 import time
 
-from . import config, db, speech, twilio_client
+from . import config, db, meta_client, speech, twilio_client
 
 log = logging.getLogger("countersign.delivery")
 _busy = {}
@@ -35,7 +35,19 @@ def deliver(outs, t0=None, origin_id=None):
             lat, timed = int((time.monotonic() - t0) * 1000), True
             log.info("reply latency %d ms", lat)
         db.add_message(p["id"], "out", o.text, o.text_en if o.speak else None, urls.get("wav"), lat)
-        if p["address"].startswith("whatsapp:"):
+        if p["address"].startswith("wa:"):            # Meta WhatsApp Cloud API
+            to = p["address"][3:]
+            voice_sent = False
+            if urls.get("ogg"):
+                ogg = (config.MEDIA_DIR / urls["ogg"].rsplit("/", 1)[-1]).read_bytes()
+                voice_sent = bool(meta_client.send_audio(to, ogg))
+            if voice_sent and not config.WA_TEXT_WITH_VOICE:
+                continue
+            body = o.text
+            if o.speak and o.text_en:
+                body += f"\n\n_{o.text_en}_"
+            meta_client.send_text(to, body)
+        elif p["address"].startswith("whatsapp:"):
             voice_sent = False
             if urls.get("ogg"):
                 voice_sent = bool(twilio_client.send(p["address"], media_url=config.PUBLIC_BASE_URL + urls["ogg"]))

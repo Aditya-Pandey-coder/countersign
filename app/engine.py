@@ -593,12 +593,13 @@ def _short(e, lang):
 
 
 def invite_text(worker, h):
-    num = "".join(ch for ch in config.TWILIO_WHATSAPP_FROM if ch.isdigit())
+    meta = worker["address"].startswith("wa:") and config.META_DISPLAY_NUMBER
+    num = "".join(ch for ch in (config.META_DISPLAY_NUMBER if meta else config.TWILIO_WHATSAPP_FROM) if ch.isdigit())
     link = f"https://wa.me/{num}?text={quote('LINK ' + h['invite_code'])}"
     s = (f"Hi! I'm {worker['name']}. I use Countersign to keep our pay record clear: I record advances, leave and payments "
          f"by voice, and you confirm with one tap. Nothing is paid or deducted through it.\n\n"
-         f"To connect, open this link and press send:\n{link}\n(or send *LINK {h['invite_code']}* to {config.TWILIO_WHATSAPP_FROM.replace('whatsapp:', '')})")
-    if config.TWILIO_SANDBOX_JOIN:
+         f"To connect, open this link and press send:\n{link}\n(or send *LINK {h['invite_code']}* to {('+' + num) if num else 'the Countersign number'})")
+    if config.TWILIO_SANDBOX_JOIN and not meta:
         s += f"\n\nFirst time only (test service): also send *{config.TWILIO_SANDBOX_JOIN}* to the same number."
     return s
 

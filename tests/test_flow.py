@@ -281,3 +281,29 @@ def test_general_question_uses_ai_with_sources(monkeypatch):
     f = say(sid, "worker", "घरेलू कामगार की न्यूनतम मज़दूरी क्या है?")
     outs = [x["text"] for x in f["worker"] if x["direction"] == "out"]
     assert "राज्य" in outs[-2] and "labour.gov.in" in outs[-1]
+
+
+def test_meta_whatsapp_two_phones(monkeypatch):
+    from app import config, db, meta_client
+    sent = []
+    monkeypatch.setattr(meta_client, "send_text", lambda to, body: sent.append((to, body)) or "id")
+    monkeypatch.setattr(meta_client, "send_audio", lambda to, ogg: None)
+    config.ADMIN_TOKEN = "t0ken"
+    assert c.get("/webhook/meta", params={"hub.mode": "subscribe", "hub.verify_token": config.META_VERIFY_TOKEN,
+                                          "hub.challenge": "42"}).text == "42"
+    r = c.post("/api/admin/seed-whatsapp", json={"token": "t0ken", "channel": "meta",
+                                                 "worker_phone": "+91 81600 00001", "employer_phone": "+91 81600 00002"}).json()
+    assert r["ok"]
+
+    def msg(frm, text, mid):
+        body = {"entry": [{"changes": [{"value": {"contacts": [{"wa_id": frm, "profile": {"name": "X"}}],
+                                                  "messages": [{"from": frm, "id": mid, "type": "text", "text": {"body": text}}]}}]}]}
+        assert c.post("/webhook/meta", json=body).status_code == 200
+
+    msg("918160000001", "शर्मा मैडम ने आज पंद्रह सौ एडवांस दिया, हर महीने पांच सौ कटेगा", "m1")
+    assert any(to == "918160000001" and "1,500" in b for to, b in sent)
+    msg("918160000001", "हाँ भेजो", "m2")
+    assert any(to == "918160000002" and "1,500 advance" in b for to, b in sent)
+    msg("918160000002", "1", "m3")
+    assert any(to == "918160000001" and "पक्का" in b for to, b in sent)
+    msg("918160000002", "1", "m3")            # duplicate delivery is ignored
