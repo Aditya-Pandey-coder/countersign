@@ -28,6 +28,46 @@ Q_WORDS = {"क्या", "कितना", "कितनी", "कितन�
 MODAL = ("सकती", "सकते", "सकता", "चाहिए", "मिलेगी क्या", "शकते", "शकतो", "शकेन", "पाहिजे", "can i", "should")
 HELP = ("क्या कर सकती", "क्या कर सकते", "kya kar sakti", "मदद", "help", "कैसे इस्तेमाल", "कैसे चलाऊं", "काय करू शकते",
         "काय करू शकता", "मदत", "क्या क्या कर")
+CANCEL = ("रहने दो", "रहने दीजिए", "छोड़ो", "छोड़ दो", "छोड़ दीजिए", "कैंसल", "cancel", "रद्द करो", "राहू दे", "राहू द्या", "सोडा",
+          "सोडून द्या", "शुरू से", "start over", "rehne do", "chhodo")
+ADD_HOME = ("नया घर", "नए घर", "नई मैडम", "नया मालिक", "नई दीदी", "एक और घर", "दूसरा घर जोड़", "घर जोड़ना", "घर जोड़ो", "new house",
+            "new home", "add home", "naya ghar", "नवीन घर", "नवं घर", "नवीन मालक", "आणखी एक घर", "घर जोडा", "घर जोडायचं")
+FIX = ("गलत", "ग़लत", "galat", "चूक", "चुकीचं", "चुकीची", "चुकीचा", "सुधार", "wrong", "mistake", "बदलो", "बदल दो", "बदला")
+RAISE = ("बढ़ा", "बढ़ाई", "बढ़ाकर", "बढ़ाए", "बढ़ गई", "बढ़ी", "वाढवला", "वाढवले", "वाढवली", "वाढ", "increase", "raise", "अब से",
+         "अबसे", "यापुढे", "आता पासून", "अगले महीने से", "पुढच्या महिन्यापासून")
+NAME_STOP = {"मैंने", "मुझे", "मेरे", "मेरी", "मेरा", "हमें", "हमने", "उन्हें", "उन्होंने", "उनको", "आज", "कल", "परसों", "इस", "हफ्ते",
+             "हफ़्ते", "महीने", "उस", "वो", "वह", "उन", "मी", "मला", "आम्ही", "त्यांनी", "त्यांना", "i", "me", "maine", "mujhe", "humne",
+             "unhone", "aaj", "kal", "फिर", "और", "भी", "तो", "अभी", "काल", "आज", "परवा", "मग", "आणि", "पैसे", "रुपये", "तनख्वाह",
+             "पगार", "एडवांस", "छुट्टी", "सुट्टी", "दूसरी", "पहली", "तीसरी", "गलत", "है", "था", "थे"}
+NAME_MARKERS = re.compile(r"(?:^|\s)(.{2,40}?)\s+(?:ने|से|के यहाँ|के यहां|के यहा|के घर|के घरवाले|की तरफ़ से|कडून|कडे|ne|se|ke yahan|ke ghar)(?:\s|$)")
+
+
+def guess_label(text):
+    """A home name she mentioned that may not be in her list yet: 'वर्मा आंटी ने…' -> 'वर्मा आंटी'."""
+    t = normalize(text)
+    cands = []
+    m = NAME_MARKERS.search(t)
+    if m:
+        cands.append(m.group(1))
+    for tok in t.split(" "):                     # Marathi glued suffixes: वर्मा काकूंनी / जोशी ताईंकडून
+        for suf in ("ंनी", "नी", "ंकडून", "कडून", "ंकडे", "कडे"):
+            if tok.endswith(suf) and len(tok) > len(suf) + 1:
+                i = t.split(" ").index(tok)
+                prev = t.split(" ")[max(0, i - 1):i]
+                cands.append(" ".join(prev + [tok[: -len(suf)]]))
+                break
+    for c in cands:
+        words = [w for w in c.split(" ") if w]
+        words = words[-3:]
+        core = [w for w in words if w not in NAME_STOP and w not in HONORIFICS and not find_amounts(w) and not detect_type(w)]
+        if not core or any(w in NAME_STOP for w in words[-2:]) and len(core) == 0:
+            continue
+        label_words = [w for w in words if w not in NAME_STOP and not find_amounts(w)]
+        if label_words and core:
+            return " ".join(label_words)
+    return None
+
+
 RECORD_LINK = ("रिकॉर्ड", "रेकॉर्ड", "record", "लिंक", "link")
 TYPE_KW = {
     "advance": ("एडवांस", "एडवान्स", "advance", "adv", "ऍडव्हान्स", "अॅडव्हान्स", "उचल", "uchal", "उधार", "udhaar", "udhar"),
@@ -35,6 +75,10 @@ TYPE_KW = {
               "नहीं गई", "नही गई", "नहीं गयी", "nahi gayi", "nahi gai", "nahin gayi", "नाही गेले", "नाही गेली", "गैरहजर", "absent"),
     "extra_work": ("एक्स्ट्रा", "एक्स्ट्रा", "extra", "ज़्यादा काम", "ज्यादा काम", "जास्त काम", "मेहमान", "पाहुणे", "पार्टी"),
     "deduction": ("काट लिए", "काट लिया", "काटे", "कटौती", "कापले", "कापून", "deduct", "cut kiya", "kaat"),
+    "repaid": ("लौटाए", "लौटा दिए", "लौटा दी", "लौटाने", "लौटाया", "लौटाई", "लौटा", "वापस दिए", "वापस किए", "वापस किया", "वापस कर",
+               "वापस दी", "परत दिले", "परत केले", "परत दिली", "परत केली", "wapas diye", "wapas kiye", "wapas kar", "lautaye", "lautane",
+               "lauta diye", "return kiye", "returned"),
+    "bonus": ("बोनस", "bonus", "इनाम", "ईनाम", "त्योहार के पैसे", "दिवाली के पैसे", "दिवाळी", "दिवाली", "गिफ्ट", "gift", "बख्शीश", "टिप", "tip"),
     "salary_paid": ("तनख्वाह मिली", "तनखा मिली", "सैलरी मिली", "salary mili", "पगार मिळाला", "पगार दिला", "तनख्वाह दी",
                     "salary di", "पेमेंट"),
 }
@@ -65,10 +109,12 @@ def detect_type(t):
     """Order matters: a past deduction from salary is a deduction, not salary paid."""
     if DEDUCT_PAST.search(t):
         return "deduction"
+    if _has(t, TYPE_KW["repaid"]):
+        return "repaid"
     toks = set(t.split(" "))
     if any(w in t for w in SALARY_WORDS) and toks & set(GOT_GAVE):
         return "salary_paid"
-    for k in ("leave", "extra_work", "advance", "salary_paid"):
+    for k in ("leave", "extra_work", "bonus", "advance", "salary_paid"):
         if _has(t, TYPE_KW[k]):
             return k
     return None
@@ -87,6 +133,9 @@ def detect_language(text, hint=None):
             return "hi"
     mr = sum(1 for m in MR_MARKERS if m in text)
     hi = sum(1 for m in HI_MARKERS if m in text)
+    mr += sum(1 for w in ("पन्नास", "शंभर", "दोन", "पाच", "नऊ", "दहा", "नको", "ठरलं", "काकू", "ताई") if w in text.split())
+    if mr == hi == 0:
+        return None          # no clue (e.g. just a number): the caller keeps her usual language
     return "mr" if mr > hi else "hi"
 
 
@@ -128,6 +177,9 @@ def _event_date(t, today):
                     except ValueError:
                         cand = prev
                 return cand, m.group(0)
+    if _has(t, ("पिछले महीने", "पिछले मंथ", "मागच्या महिन्यात", "मागच्या महिन्याला", "last month", "pichle mahine")):
+        prev = today.replace(day=1) - timedelta(days=1)
+        return prev.replace(day=min(today.day, prev.day)), None
     if _has(t, ("परसों", "parso", "परवा", "parva")):
         return today - timedelta(days=2), None
     if _has(t, ("कल", "kal ", "काल", "kaal", "yesterday")) or t.endswith(" kal"):
@@ -163,7 +215,11 @@ def parse_worker(text, households, lang_hint=None, today=None):
          "extra_leave_deduction": None, "work": None, "label": None, "yes": bool(toks & YES), "no": bool(toks & NO),
          "send": _has(t, SEND), "lang": lang, "confident": False}
     r["household_id"] = match_household(t, households)
-    if r["household_id"] is None and len(households) == 1:
+    r["fix"] = _has(t, FIX)
+    r["new_label"] = None
+    if r["household_id"] is None:
+        r["new_label"] = guess_label(text)
+    if r["household_id"] is None and len(households) == 1 and not r["new_label"]:
         r["household_id"] = households[0]["id"]
         r["_hh_default"] = True
 
@@ -174,11 +230,18 @@ def parse_worker(text, households, lang_hint=None, today=None):
 
     etype = detect_type(t)
     is_month_setup = _has(t, MONTH_KW) and not etype and amounts and not repay_signal(t)
+    if not etype and amounts and r["household_id"] and not r.get("_hh_default") and _has(t, RAISE) and max(amounts) >= 500 and not _has(t, REPAY_FUTURE):
+        is_month_setup = True                                   # "शर्मा मैडम अगले महीने से 3500 देंगी" = new terms
     if not is_month_setup and _has(t, MONTH_KW) and _has(t, ("छुट्टी", "सुट्टी", "सुट्ट्या", "chutti")) and len(amounts) >= 2 and etype == "leave":
         is_month_setup = True; etype = None
 
     question = ("?" in text or bool(toks & Q_WORDS) or _has(t, MODAL))
-    if _has(t, HELP):
+    if _has(t, CANCEL) and not etype and len(toks) <= 6:
+        r["intent"] = "cancel"; r["confident"] = True
+    elif _has(t, ADD_HOME) and not etype:
+        r["intent"] = "add_home"; r["confident"] = True
+        r["label"] = guess_label(text)
+    elif _has(t, HELP):
         r["intent"] = "help"; r["confident"] = True
     elif _has(t, QUERY) and not _has(t, ("बाकी", "बाक़ी", "baaki", "शिल्लक")):
         r["intent"] = "query_balance"; r["confident"] = True
@@ -216,7 +279,7 @@ def parse_worker(text, households, lang_hint=None, today=None):
             r["household_id"] = None if r.get("_hh_default") else r["household_id"]
             r["label"] = lab[:40]
         r["confident"] = bool(r["monthly_pay"]) and r["paid_leave_days"] is not None
-    elif etype or (amounts and r["household_id"] and not (r["yes"] or r["no"])):
+    elif etype or (amounts and (r["household_id"] or r["new_label"]) and not (r["yes"] or r["no"])):
         r["intent"] = "record_entry"
         r["entry_type"] = etype or "advance"
         repay, _ = _repay(t_amt, t_amt)
@@ -225,10 +288,16 @@ def parse_worker(text, households, lang_hint=None, today=None):
         if etype == "leave":
             m = re.search(r"(\S+)\s+(दिन|din|दिवस|divas|days?)", t_amt)
             r["leave_days"] = (find_amounts(m.group(1)) or [1])[0] if m else 1
+            if _has(t, ("आधा दिन", "आधे दिन", "half day", "हाफ डे", "हाफ़ डे", "अर्धा दिवस", "अर्धी", "aadha din")):
+                r["leave_days"] = 0.5
             r["amount"] = None
         else:
             r["amount"] = int(main[0]) if main else None
         r["confident"] = r["household_id"] is not None and (etype == "leave" or r["amount"] is not None) and bool(etype)
+    elif amounts and not (r["yes"] or r["no"]) and (toks & (set(GOT_GAVE) | {"लिए", "लिया", "ली", "liye", "liya", "घेतले", "घेतली"})):
+        r["intent"] = "record_entry"; r["entry_type"] = "advance"; r["amount"] = int(amounts[0])
+    elif r["new_label"] and amounts and not (r["yes"] or r["no"]):
+        r["intent"] = "record_entry"; r["entry_type"] = "advance"; r["amount"] = int(amounts[0])
     elif r["yes"] or r["no"] or r["send"]:
         r["intent"] = "answer"; r["confident"] = True
         if amounts:
@@ -243,7 +312,7 @@ SPLIT_RE = re.compile(r"\s+(?:और|aur|or|tatha|आणि|ani|aani|फिर|p
 
 
 def _entry_from(r, text):
-    return {"household_id": r["household_id"], "type": r["entry_type"] or "advance", "amount": r["amount"],
+    return {"household_id": r["household_id"], "new_label": r.get("new_label"), "type": r["entry_type"] or "advance", "amount": r["amount"],
             "leave_days": r["leave_days"], "event_date": r["event_date"], "repay_per_month": r["repay_per_month"],
             "clause": text}
 
@@ -270,14 +339,19 @@ def parse_entries(text, households, lang_hint=None, today=None):
         else:
             clauses.append(c)
             meta.append({"typ": typ, "amt": has_amt})
-    out, prev_hh = [], None
+    out, prev_hh, prev_label = [], None, None
     for c in clauses:
         r = parse_worker(c, households, lang_hint, today)
         if r["intent"] != "record_entry":
             continue
-        if (r["household_id"] is None or r.get("_hh_default")) and prev_hh and not match_household(normalize(c), households):
+        if (r["household_id"] is None or r.get("_hh_default")) and not r.get("new_label") and prev_hh and not match_household(normalize(c), households):
             r["household_id"] = prev_hh
+        if r.get("new_label") and not r["household_id"] and prev_label and r["new_label"] == prev_label:
+            pass
+        if not r["household_id"] and not r.get("new_label") and prev_label:
+            r["new_label"] = prev_label
         prev_hh = r["household_id"] or prev_hh
+        prev_label = r.get("new_label") if not r["household_id"] else None
         out.append(_entry_from(r, c))
     return out
 
@@ -287,7 +361,7 @@ ENTRY_SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "household": {"type": "STRING", "nullable": True},
-        "entry_type": {"type": "STRING", "enum": ["advance", "leave", "extra_work", "deduction", "salary_paid"]},
+        "entry_type": {"type": "STRING", "enum": ["advance", "leave", "extra_work", "deduction", "salary_paid", "repaid", "bonus"]},
         "amount": {"type": "NUMBER", "nullable": True},
         "days_ago": {"type": "INTEGER", "nullable": True},
         "day_of_month": {"type": "INTEGER", "nullable": True},
@@ -316,7 +390,8 @@ Today is {today}.
 Intents:
 - record_entry: she reports one OR SEVERAL events. Put each event in "entries": advance taken (advance/एडवांस/उचल/उधार, or money
   "given" that is not salary), leave/day off (छुट्टी/सुट्टी/नहीं गई), extra work (एक्स्ट्रा/मेहमान), a deduction already made by the
-  employer (काट लिए/कापले), or salary received (तनख्वाह मिली/पगार मिळाला). "हर महीने 500 कटेगा" or "अगले महीने से 500 काट लेना"
+  employer (काट लिए/कापले), salary received (तनख्वाह मिली/पगार मिळाला), money she returned to the employer (लौटाए/वापस दिए/परत दिले
+  = repaid), or a bonus/gift (बोनस/दिवाली के पैसे = bonus). Half a day of leave = leave_days 0.5. "हर महीने 500 कटेगा" or "अगले महीने से 500 काट लेना"
   is the repay_per_month of the advance before it, not a separate entry. If no household is named for an event, use the one
   named for the previous event.
 - setup_household: she describes a NEW household's terms: name, monthly pay, paid leave days per month, deduction per extra leave day.
@@ -394,7 +469,10 @@ def merge_llm(rule, llm, text, households, today):
         rule_entries = rule.get("entries") or []
         entries, prev_hh = [], None
         for i, e in enumerate(llm["entries"]):
-            hid = _map_household(e.get("household"), households) or prev_hh
+            hid = _map_household(e.get("household"), households)
+            new_label = e.get("household") if (e.get("household") and not hid) else None
+            if hid is None and not new_label:
+                hid = prev_hh
             if hid is None and len(households) == 1:
                 hid = households[0]["id"]
             prev_hh = hid or prev_hh
@@ -404,7 +482,7 @@ def merge_llm(rule, llm, text, households, today):
             rep = int(rep) if rep is not None and agrees(rep, text) else None
             if e.get("amount") is not None and amt is None:
                 r["_guard_rejected"] = True
-            entries.append({"household_id": hid, "type": typ, "amount": None if typ == "leave" else amt,
+            entries.append({"household_id": hid, "new_label": new_label, "type": typ, "amount": None if typ == "leave" else amt,
                             "leave_days": (e.get("leave_days") or 1) if typ == "leave" else None,
                             "event_date": _llm_date(e, today) or (rule_entries[i]["event_date"] if i < len(rule_entries) else today.isoformat()),
                             "repay_per_month": rep if typ == "advance" else None, "clause": None})

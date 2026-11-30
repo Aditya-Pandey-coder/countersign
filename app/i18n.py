@@ -18,6 +18,21 @@ T = {
     "link_sent": {"hi": "आपके रिकॉर्ड का लिंक भेज दिया। इसे मालिक या परिवार को दिखा सकती हैं।",
                   "mr": "तुमच्या रेकॉर्डची लिंक पाठवली. ती मालकांना किंवा घरच्यांना दाखवू शकता.",
                   "en": "I've sent the link to your record. You can show it to your employer or family."},
+    "ah_name": {"hi": "नया घर जोड़ते हैं। उस घर का नाम बताइए, जैसे: वर्मा आंटी।", "mr": "नवीन घर जोडूया. त्या घराचं नाव सांगा, जसं: वर्मा काकू.",
+                "en": "Let's add a new home. Say the home's name, e.g. Verma aunty."},
+    "ah_unknown": {"hi": "{name} अभी आपकी सूची में नहीं हैं। उन्हें जोड़ते हैं।", "mr": "{name} अजून तुमच्या यादीत नाहीत. त्यांना जोडूया.",
+                   "en": "{name} isn't in your list yet. Let's add them."},
+    "ah_pay": {"hi": "{name} से महीने के कितने पैसे मिलते हैं?", "mr": "{name} कडून महिन्याला किती पैसे मिळतात?",
+               "en": "How much does {name} pay per month?"},
+    "ah_leave": {"hi": "महीने में कितनी छुट्टी मिलती है?", "mr": "महिन्यात किती सुट्ट्या मिळतात?", "en": "How many days off per month?"},
+    "ah_ded": {"hi": "ज़्यादा छुट्टी पर कितने कटते हैं? पता न हो तो बोलिए: तय नहीं।", "mr": "जास्त सुट्टीला किती कापतात? माहीत नसेल तर सांगा: ठरलं नाही.",
+               "en": "How much is cut per extra day off? If not agreed, say: not decided."},
+    "cancelled": {"hi": "ठीक है, छोड़ दिया। अब जो बोलना है बोलिए।", "mr": "ठीक आहे, सोडून दिलं. आता जे सांगायचं ते सांगा.",
+                  "en": "OK, cancelled. Go ahead."},
+    "fix_head": {"hi": "सुधार:", "mr": "दुरुस्ती:", "en": "Correction:"},
+    "withdrawn": {"hi": "ठीक है, वह बात हटा दी: {summary}", "mr": "ठीक आहे, ती गोष्ट काढली: {summary}", "en": "OK, removed: {summary}"},
+    "which_fix": {"hi": "कौन सी बात गलत है? पहली, दूसरी, या तीसरी?", "mr": "कोणती गोष्ट चुकीची आहे? पहिली, दुसरी की तिसरी?",
+                  "en": "Which one is wrong? First, second or third?"},
     "multi_head": {"hi": "{n} बातें सुनिए।", "mr": "{n} गोष्टी ऐका.", "en": "{n} things:"},
     "multi_q": {"hi": "सब सही है? कोई गलत हो तो बोलिए, जैसे: दूसरी गलत है, बारह सौ।",
                 "mr": "सगळं बरोबर आहे का? काही चुकलं असेल तर सांगा, जसं: दुसरी चूक आहे, बाराशे.",
@@ -25,8 +40,8 @@ T = {
     "ask_send_multi": {"hi": "इन्हें भेजूँ?", "mr": "हे पाठवू का?", "en": "Send these?"},
     "ask_amount_for": {"hi": "{what} के लिए कितने पैसे? सिर्फ़ रकम बोलिए।", "mr": "{what} साठी किती पैसे? फक्त रक्कम बोला.",
                        "en": "How much for the {what}? Just say the amount."},
-    "which_house_for": {"hi": "{what} किस घर की बात है? {list}", "mr": "{what} कोणत्या घराची गोष्ट आहे? {list}",
-                        "en": "Which home is the {what} for? {list}"},
+    "which_house_for": {"hi": "{what} किस घर की बात है? {list}। नया घर हो तो उसका नाम बोलिए।", "mr": "{what} कोणत्या घराची गोष्ट आहे? {list}. नवीन घर असेल तर नाव सांगा.",
+                        "en": "Which home is the {what} for? {list}. If it's new, say its name."},
     "removed": {"hi": "ठीक है, वह हटा दी।", "mr": "ठीक आहे, ती काढली.", "en": "OK, removed that one."},
     "saved_some_notes": {"hi": "{hh} जुड़ी नहीं हैं, इसलिए वह बात आपकी नोट में है।", "mr": "{hh} जोडलेल्या नाहीत, म्हणून ती गोष्ट तुमच्या नोंदीत आहे.",
                          "en": "{hh} isn't linked, so that one is saved as your note."},
@@ -46,7 +61,8 @@ T = {
     "not_understood": {"hi": "माफ़ कीजिए, समझ नहीं आया। ऐसे बोलिए: शर्मा मैडम ने पंद्रह सौ एडवांस दिया। या पूछिए: शर्मा मैडम का हिसाब बताओ।",
                        "mr": "माफ करा, समजलं नाही. असं बोला: शर्मा मॅडमनी पंधराशे उचल दिली. किंवा विचारा: शर्मा मॅडमचा हिशोब सांगा.",
                        "en": "Sorry, I didn't understand. Say: Sharma madam gave a 1,500 advance. Or ask: tell me Sharma madam's account."},
-    "which_house": {"hi": "कौन सा घर? {list}", "mr": "कोणतं घर? {list}", "en": "Which home? {list}"},
+    "which_house": {"hi": "कौन सा घर? {list}। नया घर हो तो बोलिए: नया घर।", "mr": "कोणतं घर? {list}. नवीन घर असेल तर सांगा: नवीन घर.",
+                    "en": "Which home? {list}. If it's a new home, say: new home."},
     "no_house": {"hi": "अभी कोई घर नहीं जुड़ा है। ऐसे बोलिए: शर्मा मैडम, तीन हज़ार महीना, दो छुट्टी।",
                  "mr": "अजून कोणतंही घर जोडलेलं नाही. असं बोला: शर्मा मॅडम, तीन हजार महिना, दोन सुट्ट्या.",
                  "en": "No home added yet. Say: Sharma madam, 3,000 a month, 2 days off."},
@@ -84,6 +100,7 @@ T = {
     "bal_leave": {"hi": "{n} ज़्यादा छुट्टी, ₹{v} कटौती, पक्की।", "mr": "{n} जास्त सुट्टी, ₹{v} कपात, पक्की.", "en": "{n} extra leave day(s), ₹{v} cut, confirmed."},
     "bal_extra": {"hi": "एक्स्ट्रा काम ₹{v}, पक्का।", "mr": "जास्त काम ₹{v}, पक्कं.", "en": "Extra work ₹{v}, confirmed."},
     "bal_ded": {"hi": "दूसरी कटौती ₹{v}, पक्की।", "mr": "इतर कपात ₹{v}, पक्की.", "en": "Other deductions ₹{v}, confirmed."},
+    "bal_bonus": {"hi": "बोनस ₹{v}, पक्का।", "mr": "बोनस ₹{v}, पक्का.", "en": "Bonus ₹{v}, confirmed."},
     "bal_paid": {"hi": "पहले मिल चुके ₹{v}।", "mr": "आधी मिळालेले ₹{v}.", "en": "Already received ₹{v}."},
     "bal_due": {"hi": "आपको ₹{due} मिलने चाहिए।", "mr": "तुम्हाला ₹{due} मिळायला हवेत.", "en": "You should get ₹{due}."},
     "bal_open": {"hi": "ये बातें {hh} ने पक्की नहीं कीं: {items}। ये पूछ लीजिए।",
@@ -99,6 +116,8 @@ TYPE_WORD = {
     "extra_work": {"hi": "एक्स्ट्रा काम", "mr": "जास्त काम", "en": "extra work"},
     "deduction": {"hi": "कटौती", "mr": "कपात", "en": "deduction"},
     "salary_paid": {"hi": "तनख्वाह मिली", "mr": "पगार मिळाला", "en": "salary paid"},
+    "repaid": {"hi": "पैसे वापस", "mr": "पैसे परत", "en": "money returned"},
+    "bonus": {"hi": "बोनस", "mr": "बोनस", "en": "bonus"},
 }
 
 
@@ -155,6 +174,10 @@ def entry_summary(e, hh, lang, today):
             s = f"Extra work at {hh}, {dw}, ₹{amt}."
         elif typ == "deduction":
             s = f"{hh} deducted ₹{amt}, {dw}."
+        elif typ == "repaid":
+            s = f"Returned ₹{amt} to {hh}, {dw}."
+        elif typ == "bonus":
+            s = f"₹{amt} bonus from {hh}, {dw}."
         else:
             s = f"₹{amt} salary received from {hh}, {dw}."
         return s
@@ -170,6 +193,10 @@ def entry_summary(e, hh, lang, today):
             s = f"{hh} कडे {dw} जास्त काम, ₹{amt}."
         elif typ == "deduction":
             s = f"{hh} ने {dw} ₹{amt} कापले."
+        elif typ == "repaid":
+            s = f"{hh} ला {dw} ₹{amt} परत दिले."
+        elif typ == "bonus":
+            s = f"{hh} कडून {dw} ₹{amt} बोनस मिळाला."
         else:
             s = f"{hh} कडून {dw} ₹{amt} पगार मिळाला."
         return s
@@ -185,6 +212,10 @@ def entry_summary(e, hh, lang, today):
         s = f"{hh} में {dw} एक्स्ट्रा काम, ₹{amt}।"
     elif typ == "deduction":
         s = f"{hh} ने {dw} ₹{amt} काटे।"
+    elif typ == "repaid":
+        s = f"{hh} को {dw} ₹{amt} वापस दिए।"
+    elif typ == "bonus":
+        s = f"{hh} से {dw} ₹{amt} बोनस मिला।"
     else:
         s = f"{hh} से {dw} ₹{amt} तनख्वाह मिली।"
     return s
@@ -205,6 +236,10 @@ def employer_summary(e, worker_name, today):
         s = f"Extra work on {when} · ₹{amt}"
     elif typ == "deduction":
         s = f"Deduction of ₹{amt} on {when}"
+    elif typ == "repaid":
+        s = f"She returned ₹{amt} to you on {when}"
+    elif typ == "bonus":
+        s = f"Bonus of ₹{amt} on {when}"
     else:
         s = f"Salary payment of ₹{amt} on {when}"
     return s

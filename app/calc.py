@@ -31,7 +31,7 @@ def payday(hid, today: date):
     mk = month_key(today)
     res = {"has_terms": bool(terms), "month": mk, "pay": None, "advance_cut": 0, "extra_leave_days": 0,
            "leave_cut": 0, "extra_work": 0, "deductions": 0, "already_paid": 0, "due": None,
-           "open_items": [], "unagreed_advances": [], "leave_days": 0}
+           "open_items": [], "unagreed_advances": [], "leave_days": 0, "bonus": 0, "repaid": 0}
     for e in live:
         e["eff"] = effective_status(e)
     # advances: installment due this month for each confirmed advance with a repayment plan
@@ -69,12 +69,18 @@ def payday(hid, today: date):
             res["deductions"] += e["amount"] or 0
         elif e["type"] == "salary_paid":
             res["already_paid"] += e["amount"] or 0
+        elif e["type"] == "bonus":
+            res["bonus"] += e["amount"] or 0
+        elif e["type"] == "repaid":
+            res["repaid"] += e["amount"] or 0
     if terms:
         res["pay"] = terms["monthly_pay"]
         extra = max(0.0, res["leave_days"] - (terms["paid_leave_days"] or 0))
         res["extra_leave_days"] = extra
         if terms["extra_leave_deduction"]:
             res["leave_cut"] = int(round(extra * terms["extra_leave_deduction"]))
-        res["due"] = int(terms["monthly_pay"] - res["advance_cut"] - res["leave_cut"] + res["extra_work"]
+        # cash she already returned this month replaces that much of the salary cut for advances
+        res["advance_cut"] = max(0, res["advance_cut"] - res["repaid"])
+        res["due"] = int(terms["monthly_pay"] - res["advance_cut"] - res["leave_cut"] + res["extra_work"] + res["bonus"]
                          - res["deductions"] - res["already_paid"])
     return res

@@ -29,6 +29,9 @@ Two doors, one engine:
 - **Help by voice.** "तुम क्या कर सकती हो?" explains everything in her language.
 - **English / हिंदी screens.** Every page has a Screen toggle (EN / हिंदी), separate from the worker's spoken language (हिंदी / मराठी).
 - **Self-serve WhatsApp.** Any phone that joins the sandbox gets a welcome plus a link to its shared record. On that page, "Link employer on this page" plays the employer (Twilio's trial allows one phone).
+- **Add a new home by voice.** "नया घर जोड़ना है" starts a guided conversation (name → monthly pay → days off → cut per extra day). If she mentions a home that isn't in her list ("वर्मा आंटी ने 500 दिए"), it says so, adds the home, then continues with her entry.
+- **Corrections any time.** During the read-back ("दूसरी गलत है, बारह सौ") or after saving ("गलत हो गया, बारह सौ था"): the old entry is marked *Corrected*, and the new one goes to the employer again. "दूसरी हटा दो" withdraws one. "रहने दो" cancels.
+- **Real-life money events:** cash returned to the employer (लौटाए / वापस दिए / परत दिले, which reduces this month's advance cut), festival bonus, half-day leave, "पिछले महीने", and pay raises ("अगले महीने से 3500 देंगी" becomes new terms the employer confirms).
 - **Reply timer.** Each spoken reply shows "⏱ replied in X s" (from her message arriving to the voice reply being ready).
 
 ## Architecture
@@ -63,7 +66,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 Open http://localhost:8000/twin (Chrome, allow the microphone).
 
-Run tests: `pytest -q` (46 tests: end-to-end flows, 28 messy-speech cases, question answering incl. a wrong-number AI answer being rejected; no keys needed).
+Run tests: `python -m pytest -q` (65 tests, including 19 unscripted real-life conversations in `tests/test_conversations.py`; earlier count was 46 tests: end-to-end flows, 28 messy-speech cases, question answering incl. a wrong-number AI answer being rejected; no keys needed).
 
 ### Keys
 | Key | Where |
