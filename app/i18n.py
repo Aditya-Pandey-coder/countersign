@@ -33,6 +33,9 @@ T = {
     "withdrawn": {"hi": "ठीक है, वह बात हटा दी: {summary}", "mr": "ठीक आहे, ती गोष्ट काढली: {summary}", "en": "OK, removed: {summary}"},
     "which_fix": {"hi": "कौन सी बात गलत है? पहली, दूसरी, या तीसरी?", "mr": "कोणती गोष्ट चुकीची आहे? पहिली, दुसरी की तिसरी?",
                   "en": "Which one is wrong? First, second or third?"},
+    "nothing_noted": {"hi": "ठीक है, इसमें दर्ज करने लायक कोई रकम नहीं है। अगर तनख्वाह बाकी है तो पूछिए: शर्मा मैडम का हिसाब बताओ।",
+                      "mr": "ठीक आहे, यात नोंदवण्यासारखी रक्कम नाही. पगार बाकी असेल तर विचारा: शर्मा मॅडमचा हिशोब सांगा.",
+                      "en": "OK, there's no amount to record. If salary is due, ask: tell me Sharma madam's account."},
     "multi_head": {"hi": "{n} बातें सुनिए।", "mr": "{n} गोष्टी ऐका.", "en": "{n} things:"},
     "multi_q": {"hi": "सब सही है? कोई गलत हो तो बोलिए, जैसे: दूसरी गलत है, बारह सौ।",
                 "mr": "सगळं बरोबर आहे का? काही चुकलं असेल तर सांगा, जसं: दुसरी चूक आहे, बाराशे.",
@@ -149,6 +152,8 @@ def money(n):
 
 
 def date_word(d: date, today: date, lang):
+    if d > today:
+        return f"{d.day} {MONTHS[lang][d.month - 1]}"
     if d == today:
         return {"hi": "आज", "mr": "आज", "en": "today"}[lang]
     if (today - d).days == 1:

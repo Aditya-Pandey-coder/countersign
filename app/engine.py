@@ -243,6 +243,10 @@ def handle_worker(person, text, lang_hint=None, audio_sha=None):
         outs.append(_say(pid, "help", lang))
         return finish()
 
+    if intent == "nothing":
+        outs.append(_say(pid, "nothing_noted", lang))
+        return finish()
+
     if intent == "record_link":
         outs.append(_say(pid, "link_sent", lang))
         outs.append(Out(pid, record_link_text(person)))

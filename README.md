@@ -66,7 +66,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 Open http://localhost:8000/twin (Chrome, allow the microphone).
 
-Run tests: `python -m pytest -q` (65 tests, including 19 unscripted real-life conversations in `tests/test_conversations.py`; earlier count was 46 tests: end-to-end flows, 28 messy-speech cases, question answering incl. a wrong-number AI answer being rejected; no keys needed).
+Run tests: `python -m pytest -q` (67 tests, including 21 unscripted real-life conversations in `tests/test_conversations.py`; earlier count was 46 tests: end-to-end flows, 28 messy-speech cases, question answering incl. a wrong-number AI answer being rejected; no keys needed).
 
 ### Keys
 | Key | Where |

@@ -105,6 +105,42 @@ SALARY_WORDS = ("तनख्वाह", "तनखा", "तनख़्वा�
 GOT_GAVE = ("मिली", "मिला", "मिले", "दी", "दिया", "दिए", "दिये", "mili", "mila", "mile", "di", "diya", "diye", "मिळाला", "मिळाले", "दिला", "दिले", "दिली")
 
 
+CORR_MARKERS = {"नहीं", "नही", "नाही", "no", "nahi", "nahin", "sorry", "सॉरी", "मतलब", "matlab", "बल्कि", "balki"}
+
+
+def strip_self_corrections(text):
+    from .numbers import _token_value
+    toks = text.split()
+    norm = [normalize(x) for x in toks]
+    changed = True
+    while changed:
+        changed = False
+        for k, w in enumerate(norm):
+            if w not in CORR_MARKERS:
+                continue
+            j = k
+            while j + 1 < len(norm) and norm[j + 1] in CORR_MARKERS:
+                j += 1
+            after = " ".join(norm[j + 1:j + 4])
+            i = k
+            while i - 1 >= 0 and norm[i - 1] and all(_token_value(x) for x in norm[i - 1].split(" ")):
+                i -= 1
+            if i < k and find_amounts(after):
+                del toks[i:j + 1]; del norm[i:j + 1]
+                changed = True
+                break
+    return " ".join(toks)
+
+
+FUTURE = ("लूंगी", "लूँगी", "लूंगा", "लूँगा", "लेनी है", "लेना है", "लेनी हैं", "जाऊंगी", "जाऊँगी", "आऊंगी", "आऊँगी", "करूंगी",
+          "करूँगी", "घेणार", "जाणार", "येणार नाही", "lungi", "jaungi", "aaungi", "will take")
+WEEKDAYS = {0: ("सोमवार", "somvar", "monday"), 1: ("मंगलवार", "mangalvar", "tuesday"), 2: ("बुधवार", "budhvar", "wednesday"),
+            3: ("गुरुवार", "बृहस्पतिवार", "guruvar", "thursday"), 4: ("शुक्रवार", "shukravar", "friday"),
+            5: ("शनिवार", "shanivar", "saturday"), 6: ("रविवार", "इतवार", "ravivar", "itvar", "sunday")}
+NOTHING = ("कुछ नहीं दिया", "कुछ नहीं मिला", "कुछ नही दिया", "कुछ नही मिला", "काही दिलं नाही", "काही दिले नाही", "काही मिळालं नाही",
+           "kuch nahi diya", "kuch nahi mila", "nothing")
+
+
 def detect_type(t):
     """Order matters: a past deduction from salary is a deduction, not salary paid."""
     if DEDUCT_PAST.search(t):
@@ -177,6 +213,19 @@ def _event_date(t, today):
                     except ValueError:
                         cand = prev
                 return cand, m.group(0)
+    future = _has(t, FUTURE)
+    for wd, names in WEEKDAYS.items():
+        if _has(t, names):
+            delta = (today.weekday() - wd) % 7
+            if delta == 0 and not future and _has(t, ("थी", "था", "थे", "होती", "होता", "होती", "होते", "पिछले", "मागच्या", "last")):
+                delta = 7
+            if future:
+                return today + timedelta(days=(wd - today.weekday()) % 7 or 7), None
+            return today - timedelta(days=delta), None
+    if future and _has(t, ("कल", "kal", "उद्या", "udya", "tomorrow")):
+        return today + timedelta(days=1), None
+    if _has(t, ("उद्या", "udya", "tomorrow")):
+        return today + timedelta(days=1), None
     if _has(t, ("पिछले महीने", "पिछले मंथ", "मागच्या महिन्यात", "मागच्या महिन्याला", "last month", "pichle mahine")):
         prev = today.replace(day=1) - timedelta(days=1)
         return prev.replace(day=min(today.day, prev.day)), None
@@ -207,6 +256,7 @@ def _repay(t, amounts_text):
 
 def parse_worker(text, households, lang_hint=None, today=None):
     today = today or date.today()
+    text = strip_self_corrections(text)
     t = normalize(text)
     toks = _tokens(t)
     lang = detect_language(text, lang_hint)
@@ -236,7 +286,10 @@ def parse_worker(text, households, lang_hint=None, today=None):
         is_month_setup = True; etype = None
 
     question = ("?" in text or bool(toks & Q_WORDS) or _has(t, MODAL))
-    if _has(t, CANCEL) and not etype and len(toks) <= 6:
+    short_answer = (r["yes"] or r["no"]) and len(toks) <= 4
+    if _has(t, NOTHING) and not amounts:
+        r["intent"] = "nothing"; r["confident"] = True
+    elif _has(t, CANCEL) and not etype and len(toks) <= 6:
         r["intent"] = "cancel"; r["confident"] = True
     elif _has(t, ADD_HOME) and not etype:
         r["intent"] = "add_home"; r["confident"] = True
@@ -279,7 +332,7 @@ def parse_worker(text, households, lang_hint=None, today=None):
             r["household_id"] = None if r.get("_hh_default") else r["household_id"]
             r["label"] = lab[:40]
         r["confident"] = bool(r["monthly_pay"]) and r["paid_leave_days"] is not None
-    elif etype or (amounts and (r["household_id"] or r["new_label"]) and not (r["yes"] or r["no"])):
+    elif etype or (amounts and (r["household_id"] or r["new_label"]) and not short_answer):
         r["intent"] = "record_entry"
         r["entry_type"] = etype or "advance"
         repay, _ = _repay(t_amt, t_amt)
@@ -294,9 +347,9 @@ def parse_worker(text, households, lang_hint=None, today=None):
         else:
             r["amount"] = int(main[0]) if main else None
         r["confident"] = r["household_id"] is not None and (etype == "leave" or r["amount"] is not None) and bool(etype)
-    elif amounts and not (r["yes"] or r["no"]) and (toks & (set(GOT_GAVE) | {"लिए", "लिया", "ली", "liye", "liya", "घेतले", "घेतली"})):
+    elif amounts and not short_answer and (toks & (set(GOT_GAVE) | {"लिए", "लिया", "ली", "liye", "liya", "घेतले", "घेतली"})):
         r["intent"] = "record_entry"; r["entry_type"] = "advance"; r["amount"] = int(amounts[0])
-    elif r["new_label"] and amounts and not (r["yes"] or r["no"]):
+    elif r["new_label"] and amounts and not short_answer:
         r["intent"] = "record_entry"; r["entry_type"] = "advance"; r["amount"] = int(amounts[0])
     elif r["yes"] or r["no"] or r["send"]:
         r["intent"] = "answer"; r["confident"] = True
@@ -320,6 +373,7 @@ def _entry_from(r, text):
 def parse_entries(text, households, lang_hint=None, today=None):
     """Split a rambling voice note into separate pay events. 'Repayment' fragments attach to the event before them."""
     today = today or date.today()
+    text = strip_self_corrections(text)
     raw = [c.strip() for c in SPLIT_RE.split(text) if c and c.strip()]
     clauses, meta = [], []
     for c in raw:
@@ -508,7 +562,7 @@ def understand_worker(text, households, lang_hint=None, today=None, state=None):
     # fast paths: short answers while waiting, and clear queries / link requests
     if waiting and rule["intent"] in ("answer", "amount_only"):
         return rule
-    if rule["intent"] in ("query_balance", "link_employer", "question", "help", "record_link") and rule["confident"]:
+    if rule["intent"] in ("query_balance", "link_employer", "question", "help", "record_link", "nothing", "cancel", "add_home") and rule["confident"]:
         return rule
     if rule["intent"] == "record_entry":
         rule["entries"] = parse_entries(text, households, lang_hint, today) or [_entry_from(rule, text)]
@@ -536,6 +590,15 @@ def parse_employer(text):
     if m:
         return {"action": "link", "code": m.group(1).upper()}
     if re.fullmatch(r"(1|yes|y|confirm|confirmed|ok|okay|haan|हाँ|हां|✅|👍)", t) or t.startswith("1 "):
+        return {"action": "confirm"}
+    words = t.split(" ")
+    no_words = {"नहीं", "नही", "nahi", "nahin", "no", "galat", "गलत", "wrong", "different", "नाही", "चूक"}
+    yes_words = {"हाँ", "हां", "हा", "haan", "ha", "ji", "जी", "ठीक", "theek", "thik", "sahi", "सही", "correct", "done", "ok", "okay",
+                 "yes", "yep", "y", "confirmed", "confirm", "bilkul", "बिल्कुल", "हो", "होय", "बरोबर", "👍", "✅"}
+    if words and words[0] in no_words and not t.startswith("2"):
+        amts = find_amounts(" ".join(words[1:]))
+        return {"action": "different", "amount": int(amts[0]) if amts else None, "note": " ".join(words[1:]) or None}
+    if words and words[0] in yes_words and not (set(words) & no_words):
         return {"action": "confirm"}
     m = re.match(r"^(2|no|n|different|wrong|nahi|नहीं)\b\s*(.*)$", t)
     if m:
